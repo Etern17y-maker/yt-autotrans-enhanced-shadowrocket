@@ -134,7 +134,9 @@
 
 允许 iOS 显示 Shadowrocket 通知。使用新配置实际翻译字幕后，首次成功会收到结果通知。可在「编辑参数」关闭「翻译错误通知」。
 
-所有翻译服务每批最多翻译 32 条字幕。最多同时运行 3 个新字幕请求和 1 个补译请求。自定义 AI 的五位字幕编号支持本地纠错。抄错、多写、漏写一位，或相邻两位写反时，能唯一还原就直接采用译文。编号无法还原、同一编号的译文冲突或整句漏译时才补译，每条在缓存有效期内最多补译一次。所有服务都在同一次字幕请求里连续翻译所有批次。整轨译完才显示，之后快进或回退都能看到该位置的译文。长视频首次等待可能较久。如果播放器提前断开、接口超时或补译后仍有缺句，整轨可能无法显示。已完成的批次会保存在缓存中。
+所有服务每批最多 32 句。模块根据未完成的批数和实测耗时调整新翻译并发，长轨最多 16 路，另留 1 路补译，每次响应脚本从启动起最多等 6.5 秒收译文，模块超时设为 7 秒，为 7.5 秒上限留出返回余量。到时仍缺句会返回可重试状态（HTTP 503）。是否自动重试由播放器决定。整轨完成前播放器不会收到部分字幕。
+
+播放器重试时会复用已缓存的译文。上一轮仍在运行时，两次请求共享进度；若上一轮已中断，会接着处理缺句。对已发出但结果未知的批次，短暂等待后最多自动重发一次。服务商可能已对第一次请求计费。自定义 AI 还能在本机纠正五位字幕编号的一处抄写错误，能唯一匹配的译文会直接保留。
 
 例如，已保存微软和 DeepL 的密钥时，把编号从 `1` 改为 `2`，保存后重新打开视频，再选择字幕语言，即可改用 DeepL。关闭总开关即可恢复 Google。模块每次只调用选中的服务，额度和费用按该账户的套餐计算。分享配置或参数截图前，请移除密钥。
 
@@ -286,7 +288,9 @@
 
 請允許 iOS 顯示 Shadowrocket 通知。使用新設定實際翻譯字幕後，首次成功會收到結果通知。可在「編輯參數」關閉「翻譯錯誤通知」。
 
-所有翻譯服務每批最多翻譯 32 條字幕。同時最多執行 3 個新字幕請求和 1 個補譯請求。自訂 AI 的五位數字幕編號支援本機糾錯。抄錯、多寫、漏寫一位，或相鄰兩位寫反時，能唯一還原就直接採用譯文。只有編號無法還原、同一編號的譯文衝突或整句漏譯時才會補譯，每條在快取有效期間最多補譯一次。所有服務都會在同一次字幕請求中連續翻譯所有批次。整條字幕軌譯完才顯示，之後快轉或倒轉都能看到該位置的譯文。長影片首次等待可能較久。如果播放器提前中斷連線、介面逾時，或補譯後仍有缺句，整條字幕軌可能無法顯示。已完成的批次會儲存在快取中。
+所有服務每批最多 32 句。模組依尚未完成的批數及實測耗時調整新翻譯的並行數，長字幕軌最多 16 路，另保留 1 路補譯，每次回應腳本從啟動起最多等候 6.5 秒收取譯文，模組逾時設為 7 秒，為 7.5 秒上限預留回傳時間。屆時仍有缺句會回傳可重試狀態（HTTP 503）。是否自動重試由播放器決定。整條字幕軌完成前，播放器不會收到部分字幕。
+
+播放器重試時會沿用已快取的譯文。上一輪仍在執行時，兩次請求共用進度；若上一輪已中斷，則接續處理缺句。對已送出但結果未知的批次，短暫等候後最多自動重送一次。服務商可能已對第一次請求計費。自訂 AI 也能在本機修正五位數字幕編號的一處抄寫錯誤，能唯一對應的譯文會直接保留。
 
 例如，已儲存微軟與 DeepL 的金鑰時，將編號從 `1` 改為 `2`，儲存後重新開啟影片，再選一次字幕語言，即可改用 DeepL。關閉總開關即可恢復 Google。模組每次只呼叫選定的服務，用量及費用依該帳戶的方案計算。分享設定檔或參數截圖前，請移除金鑰。
 
@@ -438,7 +442,9 @@ For option `4`, use a chat model with an OpenAI-compatible Chat Completions endp
 
 Allow Shadowrocket notifications in iOS Settings. The first successful caption translation with a new provider configuration triggers a result notification. To mute failures, turn off **Translation error notifications** in **Edit Parameters**.
 
-All translation providers process up to 32 cues per batch. Up to three requests translate new cues while one additional request can retry missing or unmatched cues. For custom AI, five-digit cue IDs can be corrected locally after a single replacement, insertion, deletion, or adjacent swap. Only missing translations, unresolved IDs, or conflicting translations for the same cue require a retry, at most once per cue while its cache is valid. Every provider processes all batches during the same caption request. Captions appear once the entire track is translated, so seeking forward or backward shows the translation at that point. Long videos can take longer to start showing captions. If the player disconnects early, the service times out, or a cue is still missing after repair, the track may not appear. Completed batches are cached.
+All providers translate up to 32 cues per batch. The module uses the remaining batch count and observed response times to choose concurrency. Long tracks can use up to 16 fresh requests plus one repair request. The script allows 6.5 seconds from entry for translations and sets a seven-second module timeout, leaving headroom under the 7.5-second limit. If cues are missing at the deadline, it returns HTTP 503. The player decides whether to retry. The player receives captions only when every cue has a translation.
+
+Player retries reuse cached translations. Overlapping requests share progress. After an interruption, the next request resumes missing cues. A batch sent without a confirmed result can be resubmitted once after a short grace period. The provider may already have billed the original attempt. Custom AI also corrects single edits in five-digit cue IDs locally whenever the match is unique.
 
 For example, if you have saved both Microsoft and DeepL keys, change `1` to `2`, save, reopen the video, and select the caption language again to use DeepL. Turn the switch off to return to Google. Only the selected provider receives translation requests. Its account quotas and pricing apply. Remove credentials before sharing a configuration or a screenshot of these fields.
 
