@@ -1284,7 +1284,7 @@ function readAiBatch(result, texts, tagged) {
   const issue = ambiguous ? "AI cue IDs" : "AI missing cues";
   // Plain numeric IDs can all shift by one when a model renumbers a list.
   // Only salvage partial batches when their IDs also identify the source text.
-  return tagged && valid ? { translations, issue } : { issue };
+  return tagged ? { translations, issue } : { issue };
 }
 
 function serviceRequest(texts, sourceLang, targetLang, config) {
@@ -1388,9 +1388,9 @@ function translateServiceChunk(chunk, source, target, callback) {
         translations = batch.translations;
         if (!translations) return fail(batch.issue);
         if (batch.issue) {
-          serviceFailure = batch.issue;
           console.log(label + " accepted=" + translations.filter(Boolean).length + "/" + texts.length + " reason=" + batch.issue);
-          notifyApiResult(false, batch.issue);
+          callback(translations, batch.issue);
+          return;
         }
       } else {
         translations = serviceTranslations(result, texts, options.provider);
@@ -1446,7 +1446,7 @@ function applyMarkedTranslations(translatedText, chunk, items, cache) {
   return count;
 }
 
-function buildChunks(items, maxChunks, maxTranslateBodyLength) {
+function buildChunks(items, maxChunks, maxTranslateBodyLength, eligible) {
   const chunks = [];
   let current = [];
   let currentText = "";
@@ -1455,7 +1455,7 @@ function buildChunks(items, maxChunks, maxTranslateBodyLength) {
   const entryLimit = options.deepSeekFlash ? 8 : options.provider === "ai" ? 32 : options.provider === "deepl" ? 50 : options.provider === "microsoft" ? 1000 : Infinity;
 
   for (let index = 0; index < items.length; index += 1) {
-    if (!items[index].text || items[index].translated) {
+    if (!items[index].text || items[index].translated || (eligible && !eligible(index))) {
       continue;
     }
 
@@ -1814,7 +1814,21 @@ if (!meta) {
       metaState: metaState
     });
   } else {
-    const chunks = buildChunks(items, plan.maxChunks, plan.maxTranslateBodyLength);
+    // Missing IDs enter the repair queue. Reserve the only retry before sending
+    // it so a player reload after cancellation cannot charge for it again.
+    const cueRetries = options.deepSeekFlash ? (cache.cueRetries || (cache.cueRetries = {})) : null;
+    const chunks = buildChunks(items, plan.maxChunks, plan.maxTranslateBodyLength,
+      cueRetries && (index => !cueRetries[index]));
+    const freshChunkCount = chunks.length;
+    let repairPhase = false;
+    let stopDispatch = false;
+    function queueRepairs() {
+      if (!cueRetries || repairPhase || chunks.length >= plan.maxChunks) return;
+      repairPhase = true;
+      chunks.push(...buildChunks(items, plan.maxChunks - chunks.length, plan.maxTranslateBodyLength,
+        index => cueRetries[index] === 1));
+    }
+    if (!chunks.length) queueRepairs();
     let completedCount = 0;
     let translatedCount = 0;
     let failedCount = 0;
@@ -1832,7 +1846,8 @@ if (!meta) {
       }
 
       finished = true;
-      if (options.provider !== "google" && translatedCount > 0 && !failedCount && !serviceFailure && (!status || status === "partial")) notifyApiResult(true);
+      if (options.provider !== "google" && translatedCount > 0 && !failedCount && !serviceFailure &&
+          !(cueRetries && Object.keys(cueRetries).length) && (!status || status === "partial")) notifyApiResult(true);
       if (options.provider === "google") {
         const reason = googleFailure || (status === "translate timeout" ? status : "");
         if (reason && !shouldSelfReload(items, translatedCount, reloadStateKey, plan.allowSelfReload)) notifyApiResult(false, reason);
@@ -1844,7 +1859,8 @@ if (!meta) {
           " pending=" + activeCount + " ms=" + (Date.now() - startedAt));
         if (activeCount === 0 && pendingUntil <= startedAt) clearStoreKey(pendingKey);
       }
-      if (translatedCount === 0 && status && !((options.deepSeekFlash || options.provider === "google") && countCachedItems(items))) {
+      const keepSourceCues = cueRetries && (serviceFailure === "AI cue IDs" || serviceFailure === "AI missing cues");
+      if (translatedCount === 0 && status && !keepSourceCues && !((options.deepSeekFlash || options.provider === "google") && countCachedItems(items))) {
         if (options.debugTranslateFailure) {
           markDiagnosticTrack(items, translateFailureText(status));
           status = status + ";diagnostic=all-cues";
@@ -1863,7 +1879,7 @@ if (!meta) {
       });
     }
 
-    function completeOne(translatedText, chunk, reason) {
+    function completeOne(translatedText, chunk, reason, isRepair) {
       if (finished) {
         return;
       }
@@ -1874,10 +1890,20 @@ if (!meta) {
           const index = chunk[i].index;
           items[index].translated = cleanSpeakerMarkers(value.trim());
           cache.items[String(index)] = items[index].translated;
+          if (cueRetries) delete cueRetries[index];
           translatedCount++;
         });
         if (options.deepSeekFlash) {
-          if (translatedText.filter(Boolean).length < chunk.length) failedCount++;
+          if (reason) {
+            for (const item of chunk) {
+              if (!items[item.index].translated && !isRepair) cueRetries[item.index] = 1;
+            }
+            if (isRepair) {
+              failedCount++;
+              serviceFailure = reason;
+              notifyApiResult(false, reason);
+            }
+          }
           writeJson(key, cache);
         }
       } else if (options.provider === "google") {
@@ -1890,11 +1916,13 @@ if (!meta) {
         }
       } else {
         failedCount += 1;
+        if (options.deepSeekFlash) stopDispatch = true;
       }
 
       completedCount += 1;
+      if (!stopDispatch && completedCount === freshChunkCount) queueRepairs();
 
-      if (options.deepSeekFlash && failedCount) {
+      if (stopDispatch) {
         // Let any already-running paid request finish, without starting another.
         if (activeCount === 0) complete("translate failed");
       } else if (translatedCount === 0 && hasTranslateRedirectBlock()) {
@@ -1909,7 +1937,7 @@ if (!meta) {
     function startNextChunks() {
       while (
         !finished &&
-        !(options.deepSeekFlash && failedCount) &&
+        !stopDispatch &&
         activeCount < plan.maxParallelRequests &&
         nextChunkIndex < chunks.length &&
         Date.now() - startedAt < plan.deadlineMs
@@ -1920,12 +1948,17 @@ if (!meta) {
           break;
         }
         const chunk = chunks[nextChunkIndex];
+        const isRepair = !!cueRetries && nextChunkIndex >= freshChunkCount;
+        if (isRepair) {
+          for (const item of chunk) cueRetries[item.index] = 2;
+          writeJson(key, cache);
+        }
         nextChunkIndex += 1;
         activeCount += 1;
 
         function received(result, reason) {
           activeCount -= 1;
-          completeOne(result, chunk, reason);
+          completeOne(result, chunk, reason, isRepair);
         }
         if (options.provider === "google") {
           translateText(makeMarkedText(chunk), meta.sourceLang || "auto", meta.targetLang, received);
