@@ -202,7 +202,7 @@ function parseArguments() {
   options.sourceSize = integer("sourceSize", 75, 200, 100);
   options.targetLimit = integer("targetLimit", 0, 200, 0);
   options.sourceLimit = integer("sourceLimit", 0, 200, 0);
-  options.notify = !/^(false|0|no|off)$/i.test(String(argument.notify));
+  options.notify = /^(true|1|yes|on)$/i.test(String(argument.notify));
   return options;
 }
 
