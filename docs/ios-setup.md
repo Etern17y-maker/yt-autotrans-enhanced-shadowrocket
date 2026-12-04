@@ -127,6 +127,9 @@
 | `1` | 微软 Azure Translator | 「微软密钥」填资源密钥。区域资源或多服务资源还需在「微软区域」填资源所在区域，例如 `eastasia`。全局单服务资源可保留默认区域值 `-`。 |
 | `2` | DeepL API | 在「DeepL密钥」填 API 密钥。模块会根据密钥自动选择 Free 或 Pro 接口。 |
 | `3` | 有道智云 | 在「有道应用ID」和「有道应用密钥」填同一翻译应用的 ID 和密钥。 |
+| `4` | 自定义 AI 翻译 | 在「AI 接口地址」填服务商的 HTTPS Base URL（如以 `/v1` 结尾），也可填完整的 `/chat/completions` 地址。在「AI 密钥」填该服务商的 API Key，在「AI 模型名称」填控制台显示的模型 ID。 |
+
+选 `4` 时，请使用支持 OpenAI 兼容 Chat Completions 的聊天模型，例如通过阿里云百炼接入的通用千问模型。源语言和目标语言来自 YouTube；模型会收到字幕文本，所填接口会收到 AI 密钥。请使用你信任的服务商地址。
 
 例如，已保存微软和 DeepL 的密钥时，把编号从 `1` 改为 `2`，保存后重新打开视频，再选择字幕语言，即可改用 DeepL。关闭总开关即可恢复 Google。模块每次只调用选中的服务，额度和费用按该账户的套餐计算。分享配置或参数截图前，请移除密钥。
 
@@ -271,6 +274,9 @@
 | `1` | 微軟 Azure Translator | 在「微軟金鑰」填入資源金鑰。區域資源或多服務資源也要在「微軟區域」填入資源所在地區，例如 `eastasia`。全域單一服務資源可保留預設區域值 `-`。 |
 | `2` | DeepL API | 在「DeepL金鑰」填入 API 金鑰。模組會依金鑰自動選擇 Free 或 Pro 端點。 |
 | `3` | 有道智雲 | 在「有道應用ID」及「有道應用密鑰」填入同一個翻譯應用程式的 ID 與密鑰。 |
+| `4` | 自訂 AI 翻譯 | 在「AI 端點位址」填入服務商的 HTTPS Base URL（例如以 `/v1` 結尾），也可填寫完整的 `/chat/completions` 位址。在「AI 金鑰」填入該服務商的 API Key，在「AI 模型名稱」填入控制台顯示的模型 ID。 |
+
+選擇 `4` 時，請使用支援 OpenAI 相容 Chat Completions 的聊天模型，例如透過阿里雲百煉使用的通用千問模型。來源與目標語言取自 YouTube；模型會收到字幕文字，指定的端點會收到 AI 金鑰。請使用你信任的服務商位址。
 
 例如，已儲存微軟與 DeepL 的金鑰時，將編號從 `1` 改為 `2`，儲存後重新開啟影片，再選一次字幕語言，即可改用 DeepL。關閉總開關即可恢復 Google。模組每次只呼叫選定的服務，用量及費用依該帳戶的方案計算。分享設定檔或參數截圖前，請移除金鑰。
 
@@ -415,6 +421,9 @@ Google Translate works by default without an API key. To switch providers, open 
 | `1` | Microsoft Azure Translator | Enter the resource key in **Microsoft key**. For a regional or multi-service resource, set **Microsoft region** to its Azure region, such as `eastasia`. For a global single-service resource, leave the region at its default (`-`). |
 | `2` | DeepL API | Enter your API key in **DeepL key**. The module selects the Free or Pro endpoint from the key. |
 | `3` | Youdao | Enter the ID and secret from the same translation application in **Youdao app ID** and **Youdao app secret**. |
+| `4` | Custom AI translation | Set **AI base URL** to the provider’s HTTPS base URL (often ending in `/v1`) or its full `/chat/completions` endpoint. Enter the provider’s key in **AI API key** and the model ID from its console in **AI model name**. |
+
+For option `4`, use a chat model with an OpenAI-compatible Chat Completions endpoint, such as a general-purpose Qwen chat model on Alibaba Cloud Model Studio. YouTube supplies the source and target languages. The endpoint you enter receives the captions and your AI key, so use a provider you trust.
 
 For example, if you have saved both Microsoft and DeepL keys, change `1` to `2`, save, reopen the video, and select the caption language again to use DeepL. Turn the switch off to return to Google. Only the selected provider receives translation requests. Its account quotas and pricing apply. Remove credentials before sharing a configuration or a screenshot of these fields.
 
