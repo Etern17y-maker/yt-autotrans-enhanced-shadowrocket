@@ -1,0 +1,9 @@
+#!name=YT AutoTrans Enhanced for Shadowrocket
+#!desc=适用于 iOS YouTube。双语时上方译文、下方原文，字号与换行可分别调整。
+#!arguments=双语字幕:false,译文字号:100,原文字号:100,译文每行字数:0,原文每行字数:0,翻译中提示:true
+#!arguments-desc=字号填百分比数值（75～200），100 为默认。每行字数填 0 表示由播放器折行，1～200 表示手动上限，空格和标点计入。双语关闭时只显示译文。翻译等待超过 1.5 秒时可发送小火箭通知。
+[Script]
+youtube-timedtext-request = type=http-request,engine=webview,pattern=^https:\/\/www\.youtube\.com\/api\/timedtext\?.*tlang=,timeout=5,script-path=https://raw.githubusercontent.com/CyberDoctor2023/yt-autotrans/main/yt_autotrans_request.js?v=2026.05.02.3
+youtube-timedtext-response = type=http-response,engine=webview,pattern=^https:\/\/www\.youtube\.com\/api\/timedtext,requires-body=true,max-size=10485760,timeout=60,argument=mode=reverse&bilingual={{{双语字幕}}}&targetSize={{{译文字号}}}&sourceSize={{{原文字号}}}&targetLimit={{{译文每行字数}}}&sourceLimit={{{原文每行字数}}}&notify={{{翻译中提示}}}&provider=google&debug=translate,script-path=https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowrocket/main/yt_autotrans_ios_layout.js
+[MITM]
+hostname = %APPEND% www.youtube.com
