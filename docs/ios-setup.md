@@ -36,7 +36,7 @@
 > **开启前请先了解证书风险**
 >
 > - **开启后谁能看到什么？** 信任根证书后，iPhone 将信任由该 CA 私钥签发的网站证书。开启 HTTPS 解密且流量经过 Shadowrocket 时，Shadowrocket 可以读取或修改匹配域名的 HTTPS 内容；若他人同时持有你的 CA 私钥并能控制你的网络流量，也可能借此冒充网站。
-> - **本模块会处理哪些数据？** 本模块仅将 `www.youtube.com` 加入解密列表，字幕脚本匹配 `/api/timedtext`，待翻译的字幕文本会发送至 Google 翻译服务。解密按域名生效，你的主配置或其他模块也可能添加域名，请检查实际列表，避免添加全域通配符。
+> - **本模块会处理哪些数据？** 本模块仅将 `www.youtube.com` 加入解密列表，字幕脚本匹配 `/api/timedtext`，字幕文本默认发送至 Google；启用第三方 API 后，文本会发送至你选定的翻译服务。解密按域名生效，你的主配置或其他模块也可能添加域名，请检查实际列表，避免添加全域通配符。
 > - **该信任哪张证书？** 请仅在自己的设备上操作，且只信任自己刚刚通过 Shadowrocket 生成并核对过名称的证书。切勿安装群组、网盘或教程作者分享的共用根证书，并妥善保管 CA 私钥、含私钥的导出文件及导出密码。协助他人设置时，请先说明上述影响，由设备使用者知情决定。
 > - **如何撤销？** 你随时可以在 Shadowrocket 中关闭「HTTPS 解密」并保存。若要取消 iOS 对证书的信任，前往「设置 → 通用 → 关于本机 → 证书信任设置」关闭对应开关；如需移除已安装的描述文件，前往「设置 → 通用 → VPN 与设备管理」选中对应的 Shadowrocket 描述文件并移除。参考：[Apple 证书信任说明](https://support.apple.com/zh-cn/102390) · [Apple 描述文件管理说明](https://support.apple.com/zh-cn/guide/iphone/iph6c493b19/ios)
 
@@ -103,6 +103,20 @@
 
 <a href="images/06-options-menu.jpg"><img src="images/06-options-menu.jpg" width="450" alt="所选模块上方弹出完整菜单，红框标出最下方的编辑参数"></a>
 
+#### 使用自己的翻译账户
+
+默认使用 Google，无需填写密钥。要切换服务，在「编辑参数」打开 **启用第三方API**，然后在 **翻译服务（编号）** 填一个数字。
+
+| 编号 | 服务商 | 填写哪些参数 |
+| --- | --- | --- |
+| `1` | 微软 Azure Translator | 「微软密钥」填资源密钥。区域资源或多服务资源还需在「微软区域」填资源所在区域，例如 `eastasia`。全局单服务资源可保留默认区域值 `-`。 |
+| `2` | DeepL API | 在「DeepL密钥」填 API 密钥。模块会根据密钥自动选择 Free 或 Pro 接口。 |
+| `3` | 有道智云 | 在「有道应用ID」和「有道应用密钥」填同一翻译应用的 ID 和密钥。 |
+
+例如，已保存微软和 DeepL 的密钥时，把编号从 `1` 改为 `2`，保存后重新打开视频，再选择字幕语言，即可改用 DeepL。关闭总开关即可恢复 Google。模块每次只调用选中的服务，额度和费用按该账户的套餐计算。分享配置或参数截图前，请移除密钥。
+
+#### 字幕显示与通知
+
 修改下表中的参数并保存后，请重新打开视频并再次选择字幕语言使其生效：
 
 | 参数 | 默认值 | 说明 |
@@ -166,7 +180,7 @@
 > **開啟前請先了解憑證風險**
 >
 > - **開啟後誰能看到什麼？** 信任根憑證後，iPhone 將信任由這把 CA 私鑰簽發的網站憑證。啟用 HTTPS 解密且流量經過 Shadowrocket 時，Shadowrocket 可以讀取或修改符合網域規則的 HTTPS 內容；若他人同時持有你的 CA 私鑰並能控制你的網路流量，也可能藉此冒充網站。
-> - **本模組會處理哪些資料？** 本模組僅將 `www.youtube.com` 加入解密清單，字幕腳本比對 `/api/timedtext`，待翻譯的字幕文字會傳送至 Google 翻譯服務。解密按網域生效，你的主設定檔或其他模組也可能新增網域，請檢查實際清單，避免加入全域萬用字元。
+> - **本模組會處理哪些資料？** 本模組僅將 `www.youtube.com` 加入解密清單，字幕腳本比對 `/api/timedtext`，字幕文字預設傳送至 Google；啟用第三方 API 後，文字會傳送至你選定的翻譯服務。解密按網域生效，你的主設定檔或其他模組也可能新增網域，請檢查實際清單，避免加入全域萬用字元。
 > - **該信任哪一張憑證？** 請僅在個人裝置上操作，且只信任自己剛剛透過 Shadowrocket 產生並核對過名稱的憑證。切勿安裝群組、雲端硬碟或教學作者分享的共用根憑證，並妥善保管 CA 私鑰、含私鑰的匯出檔案及匯出密碼。協助他人設定時，請先說明上述影響，由裝置使用者知情決定。
 > - **如何撤銷？** 你隨時可在 Shadowrocket 中關閉「HTTPS 解密」並儲存。若要取消 iOS 對憑證的信任，前往「設定 → 一般 → 關於本機 → 憑證信任設定」關閉對應開關；如需移除已安裝的描述檔，前往「設定 → 一般 → VPN 與裝置管理」選取對應的 Shadowrocket 描述檔並移除。參考：[Apple 憑證信任說明](https://support.apple.com/zh-tw/102390) · [Apple 描述檔管理說明](https://support.apple.com/zh-tw/guide/iphone/iph6c493b19/ios)
 
@@ -233,6 +247,20 @@
 
 <a href="images/06-options-menu.jpg"><img src="images/06-options-menu.jpg" width="450" alt="所選模組上方彈出完整選單，紅框標示最下方的編輯參數"></a>
 
+#### 使用自己的翻譯帳戶
+
+預設使用 Google，無需填寫金鑰。若要切換服務，請在「編輯參數」開啟 **啟用第三方API**，然後在 **翻譯服務（編號）** 填入一個數字。
+
+| 編號 | 服務商 | 要填寫的參數 |
+| --- | --- | --- |
+| `1` | 微軟 Azure Translator | 在「微軟金鑰」填入資源金鑰。區域資源或多服務資源也要在「微軟區域」填入資源所在地區，例如 `eastasia`。全域單一服務資源可保留預設區域值 `-`。 |
+| `2` | DeepL API | 在「DeepL金鑰」填入 API 金鑰。模組會依金鑰自動選擇 Free 或 Pro 端點。 |
+| `3` | 有道智雲 | 在「有道應用ID」及「有道應用密鑰」填入同一個翻譯應用程式的 ID 與密鑰。 |
+
+例如，已儲存微軟與 DeepL 的金鑰時，將編號從 `1` 改為 `2`，儲存後重新開啟影片，再選一次字幕語言，即可改用 DeepL。關閉總開關即可恢復 Google。模組每次只呼叫選定的服務，用量及費用依該帳戶的方案計算。分享設定檔或參數截圖前，請移除金鑰。
+
+#### 字幕顯示與通知
+
 修改下表參數並儲存後，請重新開啟影片並再次選擇字幕語言使其生效：
 
 | 參數 | 預設值 | 說明 |
@@ -296,7 +324,7 @@ Tapping **ⓘ** opens the configuration detail screen. Scroll past **General**, 
 > **Understand certificate risks before enabling**
 >
 > - **Who can see what?** Trusting a root CA certificate allows your iPhone to accept website certificates signed by that CA’s private key. When HTTPS Decryption is enabled and traffic routes through Shadowrocket, Shadowrocket can read or modify HTTPS traffic for matching hostnames. Anyone who holds your CA private key and can intercept your network traffic could also impersonate websites.
-> - **What data does this module touch?** This module only adds `www.youtube.com` to the decryption list, matches `/api/timedtext`, and sends caption text to Google Translate. Decryption applies per hostname—your main config or other modules may add other hosts as well. Always review the hostname list and avoid adding global wildcards.
+> - **What data does this module touch?** This module only adds `www.youtube.com` to the decryption list, matches `/api/timedtext`, and sends caption text to Google by default or to the translation provider you select when the third-party API is enabled. Decryption applies per hostname—your main config or other modules may add other hosts as well. Always review the hostname list and avoid adding global wildcards.
 > - **Which certificate should you trust?** Set this up only on your own device and trust only the CA certificate you just generated in Shadowrocket after verifying its name. Never install shared root certificates from chat groups, cloud drives, or tutorial authors. Keep your CA private key, exported files containing the private key, and export passwords secure. If helping someone else, explain these implications first so they can make an informed choice.
 > - **How to revoke trust?** You can disable **HTTPS Decryption** in Shadowrocket and save at any time. To revoke iOS trust, go to **Settings → General → About → Certificate Trust Settings** and toggle the certificate off. To remove the installed profile completely, go to **Settings → General → VPN & Device Management**, select your Shadowrocket profile, and remove it. Reference: [Apple Certificate Trust Guide](https://support.apple.com/en-us/102390) · [Apple Profile Management Guide](https://support.apple.com/en-us/guide/iphone/iph6c493b19/ios)
 
@@ -362,6 +390,20 @@ Tap **Config → Modules** on the bottom bar, then tap the **YT AutoTrans Enhanc
 A pop-up menu appears above the module. Tap **Edit Parameters** (with the gear icon at the bottom of the menu, red box below). Seeing **Disable Module** at the top of the menu confirms that the module is currently enabled.
 
 <a href="images/06-options-menu.jpg"><img src="images/06-options-menu.jpg" width="450" alt="Module pop-up menu highlighting Edit Parameters at the bottom"></a>
+
+#### Use your own translation account
+
+Google Translate works by default without an API key. To switch providers, open **Edit Parameters**, turn on **Enable third-party API**, and enter one number in **Translation provider (number)**.
+
+| Number | Provider | Fields to fill in |
+| --- | --- | --- |
+| `1` | Microsoft Azure Translator | Enter the resource key in **Microsoft key**. For a regional or multi-service resource, set **Microsoft region** to its Azure region, such as `eastasia`. For a global single-service resource, leave the region at its default (`-`). |
+| `2` | DeepL API | Enter your API key in **DeepL key**. The module selects the Free or Pro endpoint from the key. |
+| `3` | Youdao | Enter the ID and secret from the same translation application in **Youdao app ID** and **Youdao app secret**. |
+
+For example, if you have saved both Microsoft and DeepL keys, change `1` to `2`, save, reopen the video, and select the caption language again to use DeepL. Turn the switch off to return to Google. Only the selected provider receives translation requests. Its account quotas and pricing apply. Remove credentials before sharing a configuration or a screenshot of these fields.
+
+#### Caption display and notifications
 
 After changing any parameters below and saving, reopen the video and select the caption language again for the changes to take effect:
 

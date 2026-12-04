@@ -21,9 +21,13 @@
 2. 打开 **Shadowrocket → 配置 → 模块 → ＋**，粘贴地址并下载，确认勾选启用该模块。若已安装旧版或其他语言版本，请仅启用其中一个。请求脚本与响应脚本会自动下载。
 3. 返回「配置 → 本地文件」，点击**蓝色勾右侧的 ⓘ**，在「本地映射」下方进入「HTTPS 解密」。开启最上方的「HTTPS 解密」开关（HTTP/2 开关保持关闭即可），确认「域名」列表中包含 `www.youtube.com`（如缺少请点击绿色「＋」添加）。确认证书已显示「系统已信任」后，点击右上角 **✓** 保存。[首次安装证书图解](./docs/ios-setup.md#certificate-trust)
 
-   > **证书风险提示**：请仅信任自己在本设备上生成的 CA 证书。开启 HTTPS 解密后，Shadowrocket 可解密匹配域名的流量，待翻译的字幕文本将发送至 Google 翻译服务。
+   > **证书风险提示**：请仅信任自己在本设备上生成的 CA 证书。开启 HTTPS 解密后，Shadowrocket 可解密匹配域名的流量，字幕文本默认发送至 Google；启用第三方 API 后，文本会发送至你选定的翻译服务。
 
 4. 开启 Shadowrocket 连接，在 YouTube 中播放一段带有原始字幕的视频，点击 **⚙ → 字幕 → 自动翻译**，选择目标语言（例如「中文（简体）」）。视频需具备可用的原始字幕轨。
+
+### 选择翻译服务
+
+打开 **配置 → 模块 → 点击模块名称 → 编辑参数**。默认关闭「启用第三方API」，使用 Google 翻译，无需密钥。要使用自己的账户，打开此开关，在「翻译服务（编号）」填 `1`（微软）、`2`（DeepL）或 `3`（有道），再填写对应凭据。可同时保存多家的凭据，切换时只改编号。
 
 ### 调整字幕样式
 
@@ -76,9 +80,13 @@
 2. 開啟 **Shadowrocket → 設定檔（Config）→ 模組 → ＋**，貼上網址下載並啟用該模組。若已安裝舊版或其他語言版本，請僅啟用其中一個。請求與回應腳本會自動下載。
 3. 回到「設定檔 → 本機檔案」，點擊**藍色勾號右側的 ⓘ**，在「本機對應」下方進入「HTTPS 解密」。開啟最上方的「HTTPS 解密」開關（HTTP/2 選項維持關閉即可），確認網域清單包含 `www.youtube.com`（若缺少請點擊綠色「＋」新增）。確認憑證已受系統信任後，點擊右上角 **✓** 儲存。[HTTPS 解密設定圖解](./docs/ios-setup.md#zh-hant-https-decryption)
 
-   > **憑證風險提醒**：請僅信任自己在本裝置上產生的 CA 憑證。開啟 HTTPS 解密後，Shadowrocket 可解密符合網域設定的流量，待翻譯的字幕文字會傳送至 Google 翻譯服務。
+   > **憑證風險提醒**：請僅信任自己在本裝置上產生的 CA 憑證。開啟 HTTPS 解密後，Shadowrocket 可解密符合網域設定的流量，字幕文字預設傳送至 Google；啟用第三方 API 後，文字會傳送至你選定的翻譯服務。
 
 4. 連上 Shadowrocket，在 YouTube 播放含有原始字幕的影片，點擊 **⚙ → 字幕 → 自動翻譯**，選擇目標語言（例如「中文（繁體）」）。影片須具備可用的原始字幕軌。
+
+### 選擇翻譯服務
+
+開啟 **設定檔 → 模組 → 點選模組名稱 → 編輯參數**。預設關閉「啟用第三方API」，使用 Google 翻譯，無需金鑰。若要使用自己的帳戶，開啟此選項，在「翻譯服務（編號）」填入 `1`（微軟）、`2`（DeepL）或 `3`（有道），再填入對應憑證。可以同時儲存多家服務的金鑰，切換時只需變更編號。
 
 ### 調整字幕樣式
 
@@ -131,9 +139,13 @@
 2. Open **Shadowrocket → Config → Modules → ＋**, paste the URL, download the module, and enable it. If you have an older version or another language edition installed, keep only one enabled. Shadowrocket downloads the request and response scripts automatically.
 3. Under **Config → Local Files**, tap **ⓘ** next to the active profile (marked with a blue checkmark), then open **HTTPS Decryption** and enable the top switch (the separate HTTP/2 switch can remain off). Verify that `www.youtube.com` appears in the hostname list—if not, tap the green **＋** to add it. Once the certificate shows as trusted by iOS, tap **✓** in the upper right to save. [HTTPS decryption setup with screenshots](./docs/ios-setup.md#en-us-https-decryption)
 
-   > **Certificate risk**: Trust only a CA certificate you generated yourself on this device. When HTTPS decryption is enabled, Shadowrocket can decrypt traffic for matching hosts, and caption text is sent to Google Translate.
+   > **Certificate risk**: Trust only a CA certificate you generated yourself on this device. When HTTPS decryption is enabled, Shadowrocket can decrypt traffic for matching hosts, and caption text goes to Google by default or to your selected translation provider when the third-party API is enabled.
 
 4. Connect Shadowrocket and play a video with captions in YouTube. Tap **⚙ → Captions → Auto-translate** and choose your target language. The video must have an available source caption track.
+
+### Choose a translation provider
+
+Open **Config → Modules → tap the module name → Edit Parameters**. With **Enable third-party API** off (the default), the module uses Google Translate without an API key. To use your own account, turn the switch on, set **Translation provider (number)** to `1` (Microsoft), `2` (DeepL), or `3` (Youdao), and enter that provider’s credentials. You can save credentials for several providers and switch by changing the number.
 
 ### Customize Captions
 
