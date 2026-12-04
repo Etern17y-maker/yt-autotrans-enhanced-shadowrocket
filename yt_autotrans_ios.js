@@ -15,6 +15,8 @@ const AI_CUE_IDS = [
 const REQUEST_TIMEOUT = 4;
 const MAX_TRANSLATE_GET_LENGTH = 5000;
 const MAX_TRANSLATE_BODY_LENGTH = 12000;
+const MAX_BATCH_CUES = 32;
+const MAX_FRESH_BATCHES = 16;
 const MAX_LONG_TRACK_TRANSLATE_BODY_LENGTH = 16000;
 const MAX_GET_FALLBACK_PARTS = 8;
 const MAX_GET_FALLBACK_PARALLEL_REQUESTS = 2;
@@ -1273,7 +1275,6 @@ function buildChunks(items, maxTranslateBodyLength, eligible) {
   let current = [];
   let encodedLength = 0;
   const textLimit = options.provider === "youdao" ? 5000 : maxTranslateBodyLength || MAX_TRANSLATE_BODY_LENGTH;
-  const cueLimit = options.provider === "google" ? Infinity : 32;
 
   for (let index = 0; index < items.length; index += 1) {
     if (!items[index].text || items[index].translated || (eligible && !eligible(index))) {
@@ -1286,7 +1287,7 @@ function buildChunks(items, maxTranslateBodyLength, eligible) {
     };
     const lineLength = encodeURIComponent(markedLine(nextItem)).length;
     // An encoded newline is %0A. Preserve the existing single oversized cue behavior.
-    if (current.length && (current.length >= cueLimit || encodedLength + 3 + lineLength > textLimit)) {
+    if (current.length && (current.length >= MAX_BATCH_CUES || encodedLength + 3 + lineLength > textLimit)) {
       chunks.push(current);
       current = [];
       encodedLength = 0;
@@ -1549,12 +1550,10 @@ guarded(function runResponse() {
     const missingReason = isAiTranslation ? "AI missing cues" : (options.provider === "google" ? "Google missing cues" : "missing cues");
     let cache, chunks, repairs, orphaned;
     let generation = 0;
-    const google = options.provider === "google";
-    const concurrencyCap = google ? 4 : 32;
     const pressureKey = "yt_tt_pressure_" + apiFingerprint();
     const pressure = readJson(pressureKey);
-    let growthAfter = pressure && pressure.until > Date.now() ? pressure.until : 0;
-    let maxFresh = Math.min(concurrencyCap, growthAfter ? Math.max(1, Number(pressure.limit) || 4) : 16);
+    const maxFresh = pressure && pressure.until > Date.now()
+      ? Math.min(MAX_FRESH_BATCHES, Math.max(1, Number(pressure.limit) || 4)) : MAX_FRESH_BATCHES;
     let sawRateLimit = false;
     let batchMs = 3000;
     let unconfirmedBatches = 0;
@@ -1663,14 +1662,6 @@ guarded(function runResponse() {
         active--;
         if (!repair && Array.isArray(values)) {
           const latency = Math.max(100, Date.now() - flight.at);
-          if (Date.now() >= growthAfter) {
-            if (latency > 3000 && latency > batchMs * 1.4) {
-              maxFresh = Math.max(4, Math.floor(maxFresh / 2));
-              growthAfter = Date.now() + latency;
-            } else if (latency <= batchMs * 1.25 && values.some(Boolean)) {
-              maxFresh = Math.min(concurrencyCap, maxFresh + 1);
-            }
-          }
           batchMs = 0.7 * batchMs + 0.3 * latency;
           cache.batchMs = batchMs;
         }
@@ -1687,9 +1678,8 @@ guarded(function runResponse() {
           failure = reason || serviceFailure || "empty response";
           if (failure === "HTTP 429" && !sawRateLimit) {
             sawRateLimit = true;
-            maxFresh = Math.max(1, Math.floor(Math.min(maxFresh, runningFresh || 1) / 2));
-            growthAfter = Date.now() + 60000;
-            writeJson(pressureKey, {limit: maxFresh, until: growthAfter});
+            const retryLimit = Math.max(1, Math.floor(Math.min(maxFresh, runningFresh || 1) / 2));
+            writeJson(pressureKey, {limit: retryLimit, until: Date.now() + 60000});
           }
           notifyApiResult(false, failure);
           // With a network timeout the provider may already have processed this request.
@@ -1737,8 +1727,6 @@ guarded(function runResponse() {
       // in memory and collect other callbacks without submitting any more work.
       if (!flushResults()) return;
       while (!responseClosed && !finished && !failure && ownsTrack()) {
-        // Google shares its four batch slots between fresh, repair and resumed work.
-        if (google && active >= concurrencyCap) break;
         const runningFresh = active - activeRepairs;
         const remainingMs = stopAt - Date.now();
         if (remainingMs <= 0) { deadline(); return; }
@@ -1791,7 +1779,18 @@ guarded(function runResponse() {
           delete cache.flights[id];
         } else {
           entry.indices.forEach(i => reserved.add(i));
-          orphaned.push(entry);
+          if (entry.indices.length <= MAX_BATCH_CUES) {
+            orphaned.push(entry);
+          } else {
+            // Older Google snapshots can contain an interrupted batch larger than 32 cues.
+            delete cache.flights[id];
+            const missing = entry.indices.filter(index => !cache.items[index]);
+            for (let i = 0; i < missing.length; i += MAX_BATCH_CUES) {
+              const part = Object.assign({}, entry, {indices: missing.slice(i, i + MAX_BATCH_CUES)});
+              cache.flights[part.indices[0]] = part;
+              orphaned.push(part);
+            }
+          }
         }
       }
       orphaned.sort((a,b) => a.at - b.at);

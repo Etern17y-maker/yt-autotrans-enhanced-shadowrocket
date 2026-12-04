@@ -134,7 +134,7 @@
 
 允许 iOS 显示 Shadowrocket 通知。使用新配置实际翻译字幕后，首次成功会收到结果通知。可在「编辑参数」关闭「翻译错误通知」。
 
-Google 按字幕文本的 URL 编码长度分批，其他服务每批最多 32 句。Google 的新翻译和补译合计最多同时处理 4 批。其他服务根据未完成的批数和实测耗时调整新翻译并发，从最多 16 路起步，按回包情况增减，最高 32 路，另留 1 路补译，每次响应脚本从启动起最多等 6.5 秒收译文，模块超时设为 7 秒，为 7.5 秒上限留出返回余量。到时仍缺句会返回可重试状态（HTTP 503）。是否自动重试由播放器决定。整轨完成前播放器不会收到部分字幕。
+所有服务每批最多 32 句，达到文本长度上限时提前切批。新翻译最多 16 路并发，另留 1 路补译。每次响应脚本从启动起最多等 6.5 秒收译文，模块超时设为 7 秒，为 7.5 秒上限留出返回余量。到时仍缺句会返回可重试状态（HTTP 503）。是否自动重试由播放器决定。整轨完成前播放器不会收到部分字幕。
 
 播放器重试时会复用已缓存的译文。上一轮仍在运行时，两次请求共享进度；若上一轮已中断，会接着处理缺句。对已发出但结果未知的批次，短暂等待后最多自动重发一次。服务商可能已对第一次请求计费。自定义 AI 还能在本机纠正五位字幕编号的一处抄写错误，能唯一匹配的译文会直接保留。
 
@@ -290,7 +290,7 @@ Google 按字幕文本的 URL 编码长度分批，其他服务每批最多 32 �
 
 請允許 iOS 顯示 Shadowrocket 通知。使用新設定實際翻譯字幕後，首次成功會收到結果通知。可在「編輯參數」關閉「翻譯錯誤通知」。
 
-Google 依字幕文字的 URL 編碼長度分批，其他服務每批最多 32 句。Google 的新翻譯與補譯合計最多同時處理 4 批。其他服務依尚未完成的批數及實測耗時調整新翻譯的並行數，起始最多 16 路，依回應情況增減，最高 32 路，另保留 1 路補譯，每次回應腳本從啟動起最多等候 6.5 秒收取譯文，模組逾時設為 7 秒，為 7.5 秒上限預留回傳時間。屆時仍有缺句會回傳可重試狀態（HTTP 503）。是否自動重試由播放器決定。整條字幕軌完成前，播放器不會收到部分字幕。
+所有服務每批最多 32 句，達到文字長度上限時提前分批。新翻譯最多 16 路並行，另保留 1 路補譯。每次回應腳本從啟動起最多等候 6.5 秒收取譯文，模組逾時設為 7 秒，為 7.5 秒上限預留回傳時間。屆時仍有缺句會回傳可重試狀態（HTTP 503）。是否自動重試由播放器決定。整條字幕軌完成前，播放器不會收到部分字幕。
 
 播放器重試時會沿用已快取的譯文。上一輪仍在執行時，兩次請求共用進度；若上一輪已中斷，則接續處理缺句。對已送出但結果未知的批次，短暫等候後最多自動重送一次。服務商可能已對第一次請求計費。自訂 AI 也能在本機修正五位數字幕編號的一處抄寫錯誤，能唯一對應的譯文會直接保留。
 
@@ -446,7 +446,7 @@ For option `4`, use a chat model with an OpenAI-compatible Chat Completions endp
 
 Allow Shadowrocket notifications in iOS Settings. The first successful caption translation with a new provider configuration triggers a result notification. To mute failures, turn off **Translation error notifications** in **Edit Parameters**.
 
-Google batches cues by the length of their URL-encoded text. Other providers translate up to 32 cues per batch. Google runs up to four batches at once, including repairs. Other providers use the remaining batch count and observed response times to choose concurrency. Fresh concurrency starts at up to 16 and adapts to response times, up to 32, plus one repair request. The script allows 6.5 seconds from entry for translations and sets a seven-second module timeout, leaving headroom under the 7.5-second limit. If cues are missing at the deadline, it returns HTTP 503. The player decides whether to retry. The player receives captions only when every cue has a translation.
+All providers translate up to 32 cues per batch and split earlier when they reach the text length limit. Up to 16 batches of new cues can run concurrently, with one additional slot for missing cues. The script allows 6.5 seconds from entry for translations and sets a seven-second module timeout, leaving headroom under the 7.5-second limit. If cues are missing at the deadline, it returns HTTP 503. The player decides whether to retry. The player receives captions only when every cue has a translation.
 
 Player retries reuse cached translations. Overlapping requests share progress. After an interruption, the next request resumes missing cues. A batch sent without a confirmed result can be resubmitted once after a short grace period. The provider may already have billed the original attempt. Custom AI also corrects single edits in five-digit cue IDs locally whenever the match is unique.
 

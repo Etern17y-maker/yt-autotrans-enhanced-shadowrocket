@@ -9,7 +9,7 @@ function requestRows(provider, body) {
   switch (provider) {
     case "0": return new URLSearchParams(body).get("q").split("\n").map(line => {
       const [, id, text] = /^@@YT(\d+)@@ (.*)$/.exec(line);
-      return {id, text: text.replace(/中+$/, "")};
+      return {id, text};
     });
     case "1": return JSON.parse(body).map(row => ({text: row.Text}));
     case "2": return JSON.parse(body).text.map(text => ({text}));
@@ -33,22 +33,19 @@ function providerReply(provider, rows, translate) {
 }
 
 let redirectTime = 1000000;
-// Multi-wave scheduler tests need enough encoded text to fill their batches.
-function fixtureCues(count, padGoogle) {
-  const padding = padGoogle ? "中".repeat(count >= 900 ? 51 : 38) : "";
-  return Array.from({length: count}, (_, i) =>
-    '<p t="' + i * 1000 + '" d="900">Cue ' + i + padding + '</p>');
+function fixtureCues(count) {
+  return Array.from({length: count}, (_, i) => '<p t="' + i * 1000 + '" d="900">Cue ' + i + '</p>');
 }
 
 function play(count, provider, { drop, stall, store = new Map(), bilingual = false, batchDelay = 1400, repairDelay = 1200,
-  alterRows, writeCache, asr = false, httpStatus, padGoogle = provider === "0" } = {}) {
+  alterRows, writeCache, asr = false, httpStatus } = {}) {
   const calls = [], notices = [], logs = [], timers = [], seen = new Set();
   const active = { fresh: 0, repair: 0 }, peak = { fresh: 0, repair: 0, total: 0 };
   const createdAt = ++redirectTime;
   let now = createdAt, output, doneCount = 0;
   class Clock extends Date { static now() { return now; } }
   function schedule(fn, ms) { timers.push({ at: now + ms, fn }); }
-  const cues = fixtureCues(count, padGoogle);
+  const cues = fixtureCues(count);
   script.runInNewContext({
     URL, Intl, Date: Clock, console: { log: line => logs.push(line) }, setTimeout: schedule,
     $request: { url: "https://www.youtube.com/api/timedtext?v=fixture&lang=en" + (asr ? "&kind=asr" : "") },
@@ -71,8 +68,7 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
     }, post(req, cb) {
       const rows = requestRows(provider, req.body);
       const repair = seen.has(rows[0].text), slot = repair ? "repair" : "fresh";
-      assert(rows.length > 0);
-      if (provider !== "0") assert(rows.length <= 32);
+      assert(rows.length > 0 && rows.length <= 32);
       assert(rows.every(row => seen.has(row.text) === repair));
       rows.forEach(row => seen.add(row.text));
       if (provider === "4") {
@@ -108,22 +104,17 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
   return {output, calls, peak, notices, logs, store, elapsed: now - createdAt};
 }
 
-const shortGoogle = play(185, "0", {padGoogle: false, drop: (text, repair) => !repair && Number(text.slice(4)) < 40});
-assert.deepEqual(shortGoogle.calls.map(c => [c.repair, c.rows.length]), [[false, 185], [true, 40]]);
-assert.match(shortGoogle.output.headers["X-YT-AutoTrans"], /;missing=0;/);
-for (const [count, limit] of [[700, 12000], [1700, 16000]]) {
-  const run = play(count, "0", {padGoogle: false});
-  const batches = run.calls.map(call => call.rows.map(row => "@@YT" + row.id + "@@ " + row.text));
-  assert(batches.length > 1);
-  assert.equal(batches.flat().length, count);
-  batches.forEach((lines, index) => {
-    assert(encodeURIComponent(lines.join("\n")).length <= limit);
-    if (index + 1 < batches.length) {
-      assert(encodeURIComponent([...lines, batches[index + 1][0]].join("\n")).length > limit);
-    }
-  });
-  assert.match(run.output.headers["X-YT-AutoTrans"], /;missing=0;/);
-}
+// Resume a large in-flight Google batch saved by the length-only release.
+const previousGoogle = play(185, "0");
+const [resumeKey, rawSnapshot] = [...previousGoogle.store].find(([k]) => k.startsWith("yt_tt_resume_") && !k.endsWith("_owner"));
+const previousSnapshot = JSON.parse(rawSnapshot);
+const indices = Array.from({length: 184}, (_, i) => i + 1);
+for (const i of indices) delete previousSnapshot.items[i];
+previousSnapshot.flights = {0: {indices: [0, ...indices], repair: false, recovered: false, at: 0}};
+previousGoogle.store.set(resumeKey, JSON.stringify(previousSnapshot));
+const recovered = play(185, "0", {store: previousGoogle.store});
+assert.deepEqual(recovered.calls.flatMap(c => c.rows.map(r => Number(r.id))), indices);
+assert.match(recovered.output.headers["X-YT-AutoTrans"], /;missing=0;/);
 
 for (const provider of ["0", "1", "2", "3", "4"]) {
   const count = provider === "0" ? 3261 : 1994;
@@ -142,7 +133,7 @@ for (const provider of ["0", "1", "2", "3", "4"]) {
 console.log("PASS: long automatic captions on all providers and resume from a snapshot without retry counters");
 
 const longTrack = play(6400, "4", {batchDelay: 1000});
-assert.equal(longTrack.peak.fresh, 32);
+assert.equal(longTrack.peak.fresh, 16);
 assert(longTrack.peak.repair <= 1);
 const limited = play(1994, "4", {httpStatus: 429});
 const retried = play(1994, "4", {store: limited.store, batchDelay: 150});
@@ -155,16 +146,14 @@ for (const provider of ["0", "1", "2", "3", "4"]) {
   const complete = play(1025, provider, {batchDelay: google ? 400 : 1400, drop: (text, repair) => text === "Cue 5" && !repair});
   assert.equal(complete.calls.filter(c => !c.repair).length, 33);
   assert.deepEqual(complete.calls.filter(c => c.repair).flatMap(c => c.rows.map(r => r.text)), ["Cue 5"]);
-  if (google) assert.equal(complete.peak.fresh, 4);
-  else assert(complete.peak.fresh >= 16 && complete.peak.fresh <= 32);
-  assert(complete.peak.total <= (google ? 4 : 33));
+  assert.equal(complete.peak.fresh, 16);
+  assert(complete.peak.total <= 17);
   assert.equal(complete.peak.repair, 1);
   assert.deepEqual([...complete.output.body.matchAll(/译(\d+)/g)].map(m => Number(m[1])), Array.from({length: 1025}, (_, i) => i));
   assert(!complete.output.body.includes("Cue "));
   const fast = play(859, provider, {batchDelay: google ? 500 : 2400});
   assert(fast.elapsed <= 7500 && fast.output.body.includes("译858"));
-  if (google) assert.equal(fast.peak.total, 4);
-  else assert(fast.peak.fresh > 4 && fast.peak.fresh <= 32);
+  assert(fast.peak.fresh > 4 && fast.peak.fresh <= 16);
   assert.equal(play(20, provider).peak.fresh, 1);
   const warm = play(1025, provider, {store: complete.store, bilingual: true});
   assert.equal(warm.calls.length, 0);
@@ -189,8 +178,8 @@ console.log("PASS: all five providers return complete tracks after one player re
 function interruptedPlayback(provider, twice = false, overlap = false, hardDeadline = false) {
   const store = new Map(), events = [], calls = [], results = [];
   let now = 100000, peak = 0;
-  const count = twice ? 32 : provider === "0" ? 223 : 859;
-  const body = "<timedtext><body>" + fixtureCues(count, provider === "0").join("") + "</body></timedtext>";
+  const count = twice ? 32 : 859;
+  const body = "<timedtext><body>" + fixtureCues(count).join("") + "</body></timedtext>";
   function later(ms, fn) { events.push({at: now + ms, fn}); }
   function start(name) {
     const player = {alive: true, name, start: now};
@@ -221,8 +210,7 @@ function interruptedPlayback(provider, twice = false, overlap = false, hardDeadl
         }
         calls.push(call);
         const live = calls.filter(c => c.player.alive && !c.done);
-        if (provider === "0") assert(live.length <= 4);
-        assert(live.filter(c => c.rows.length > 1).length <= 32);
+        assert(live.filter(c => c.rows.length > 1).length <= 16);
         assert(live.filter(c => c.rows.length === 1).length <= 1);
         peak = Math.max(peak, live.length);
         // A repair and fresh batches are in flight when the original player request closes.
@@ -260,7 +248,7 @@ function interruptedPlayback(provider, twice = false, overlap = false, hardDeadl
     now = event.at;
     event.fn();
   }
-  assert(peak <= 33);
+  assert(peak <= 17);
   if (twice) {
     assert.equal(calls.length, 2, "at most one replay after an unknown result");
     assert.equal(results.length, 1);
