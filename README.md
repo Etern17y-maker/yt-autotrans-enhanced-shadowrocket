@@ -37,7 +37,7 @@
 | 译文每行字数 | 0 | 0 表示随屏幕宽度自动折行；填 1～200 可限制单行字数（含空格与标点）。 |
 | 原文每行字数 | 0 | 单独控制原文的每行字数，规则同译文。 |
 | 翻译中系统通知 | 开 | 等待超过 0.5 秒仍未完成翻译时推送通知（需在 iOS 中允许 Shadowrocket 通知）。 |
-| 翻译错误通知 | 开 | 默认 Google 翻译和第三方服务均会报告最终失败的原因，包括部分字幕缺失。Google 备用请求成功时不会报错。同一视频的相同错误在一分钟内只提醒一次。 |
+| 翻译错误通知 | 开 | 默认 Google 翻译和第三方服务均会报告最终失败的原因，包括部分字幕缺失。同一视频的相同错误在一分钟内只提醒一次。 |
 
 **推荐示例**：若希望译文更醒目，可开启「双语字幕」，将「译文字号」设为 **125**、「原文字号」设为 **85**，两项每行字数保持 **0**。
 
@@ -97,7 +97,7 @@
 | 譯文每行字數 | 0 | 0 表示依螢幕寬度自動換行；輸入 1～200 可限制每行字元數（含空格與標點）。 |
 | 原文每行字數 | 0 | 單獨設定原文的每行字數，規則同譯文。 |
 | 翻譯中系統通知 | 開 | 等候達 0.5 秒仍未完成翻譯時，由 Shadowrocket 推播通知（須允許 iOS 通知）。 |
-| 翻譯錯誤通知 | 開 | 預設 Google 翻譯與第三方服務都會回報最終失敗的原因，包括部分字幕缺失。Google 備用請求成功時不會報錯。同一影片的相同錯誤在一分鐘內僅提醒一次。 |
+| 翻譯錯誤通知 | 開 | 預設 Google 翻譯與第三方服務都會回報最終失敗的原因，包括部分字幕缺失。同一影片的相同錯誤在一分鐘內僅提醒一次。 |
 
 **推薦範例**：若希望譯文更醒目，可開啟「雙語字幕」，將「譯文字級」設為 **125**、「原文字級」設為 **85**，兩項每行字數均保留 **0**。
 
@@ -157,7 +157,7 @@ Go to **Config → Modules**, tap the module name, and select **Edit Parameters*
 | Translation characters per line | 0 | Use 0 to wrap automatically to screen width, or 1–200 to cap line length (spaces and punctuation included). |
 | Original characters per line | 0 | Sets an independent line-length limit for original captions using the same rules. |
 | Translation loading notification | On | Sends a Shadowrocket notification if translation is still pending after 0.5 seconds (requires iOS notification permission). |
-| Translation error notifications | On | Reports failures for Google and third-party services, including missing captions. A successful Google fallback does not trigger an error. Repeated errors of the same kind on a video are muted for one minute. |
+| Translation error notifications | On | Reports failures for Google and third-party services, including missing captions. Repeated errors of the same kind on a video are muted for one minute. |
 
 **Example**: For a more prominent translation, enable **Bilingual captions**, set **Translation size** to **125** and **Original text size** to **85**, and leave both line lengths at **0**.
 
