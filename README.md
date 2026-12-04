@@ -45,7 +45,7 @@
 
 打开 **配置 → 模块 → 点击模块名称 → 编辑参数**。默认关闭「启用第三方API」，使用 Google 翻译，无需密钥。要使用自己的账户，打开此开关，在「翻译服务（编号）」填 `1`（微软）、`2`（DeepL）、`3`（有道）或 `4`（自定义 AI 翻译），再填写对应凭据。可同时保存多家的凭据，切换时只改编号。 编号 `4` 支持 OpenAI 兼容的 Chat Completions 接口。填写服务商提供的 HTTPS 接口地址、API 密钥和模型名称。
 
-自定义 AI 会在首次字幕请求中分批翻译整轨，全部完成后才显示。长视频可能需要等待更久。
+Google、微软、DeepL、有道和自定义 AI 都会在首次字幕请求中分批翻译整轨，全部完成后才显示。长视频可能需要等待更久。
 
 ### 排查与更新
 
@@ -107,7 +107,7 @@
 
 開啟 **設定檔 → 模組 → 點選模組名稱 → 編輯參數**。預設關閉「啟用第三方API」，使用 Google 翻譯，無需金鑰。若要使用自己的帳戶，開啟此選項，在「翻譯服務（編號）」填入 `1`（微軟）、`2`（DeepL）、`3`（有道）或 `4`（自訂 AI 翻譯），再填入對應憑證。可以同時儲存多家服務的金鑰，切換時只需變更編號。 編號 `4` 支援 OpenAI 相容的 Chat Completions 介面。填入服務商提供的 HTTPS 端點位址、API 金鑰與模型名稱。
 
-自訂 AI 會在首次字幕請求中分批翻譯整條字幕軌，全部完成後才顯示。長影片可能需要等候較久。
+Google、微軟、DeepL、有道和自訂 AI 都會在首次字幕請求中分批翻譯整條字幕軌，全部完成後才顯示。長影片可能需要等候較久。
 
 ### 疑難排解與更新
 
@@ -169,7 +169,7 @@ Go to **Config → Modules**, tap the module name, and select **Edit Parameters*
 
 Open **Config → Modules → tap the module name → Edit Parameters**. With **Enable third-party API** off (the default), the module uses Google Translate without an API key. To use your own account, turn the switch on, set **Translation provider (number)** to `1` (Microsoft), `2` (DeepL), `3` (Youdao), or `4` (Custom AI translation), and enter that provider’s credentials. You can save credentials for several providers and switch by changing the number. Option `4` supports OpenAI-compatible Chat Completions. Enter the provider’s HTTPS base URL, API key, and model name.
 
-Custom AI translates the whole track in batches during the first caption request. Captions appear when every cue is ready. Longer videos may take more time.
+Google, Microsoft, DeepL, Youdao and custom AI all translate the whole track in batches during the first caption request. Captions appear when every cue is ready. Longer videos may take more time.
 
 ### Troubleshooting & Updates
 
