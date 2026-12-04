@@ -202,7 +202,7 @@ function parseArguments() {
   options.sourceSize = integer("sourceSize", 75, 200, 100);
   options.targetLimit = integer("targetLimit", 0, 200, 0);
   options.sourceLimit = integer("sourceLimit", 0, 200, 0);
-  options.notify = /^(true|1|yes|on)$/i.test(String(argument.notify));
+  options.notify = argument.notify == null || /^(true|1|yes|on)$/i.test(String(argument.notify));
   return options;
 }
 
@@ -1527,7 +1527,7 @@ if (!meta) {
       if (options.notify) {
         setTimeout(function () {
           if (!finished) notifyTranslating(key);
-        }, 1500);
+        }, 500);
       }
       startNextChunks();
     }
