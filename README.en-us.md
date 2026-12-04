@@ -1,14 +1,10 @@
 # YT AutoTrans Enhanced for Shadowrocket
 
-<a name="en-us"></a>
-
-## ENGLISH
-
-[简体中文](#zh-hans) · [繁體中文](#zh-hant) · **ENGLISH**
+[简体中文](./README.md) · [繁體中文](./README.zh-Hant.md) · **ENGLISH**
 
 Translate an existing caption track in the YouTube app on iPhone or iPad using Shadowrocket. By default, you see only the translation in the language you chose in YouTube. Bilingual mode puts the translation above the original. This module adapts **YT AutoTrans Error**, a Surge project by CyberDoctor2023. [Upstream project](https://github.com/CyberDoctor2023/yt-autotrans)
 
-### Install and play a video
+## Install and play a video
 
 1. Copy the English module URL below. The module language controls Shadowrocket’s parameter labels. Choose the caption translation language separately in YouTube.
 2. Open **Shadowrocket → Config → Modules → ＋**, paste the URL, download the module, and enable it. If you have an older copy or another language edition, enable only one. Shadowrocket downloads the request and response scripts automatically.
@@ -19,7 +15,7 @@ Translate an existing caption track in the YouTube app on iPhone or iPad using S
 https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.en-us.sgmodule
 ```
 
-### Adjust the captions
+## Adjust the captions
 
 Open **Config → Modules**, tap the module name, and choose **Edit Parameters**. Save your changes, reopen the video, and select the caption language again.
 
@@ -34,101 +30,11 @@ Open **Config → Modules**, tap the module name, and choose **Edit Parameters**
 
 For a more prominent translation, turn on bilingual captions, set **Translation size** to **125** and **Original text size** to **85**, and leave both line lengths at **0**.
 
-### If captions do not appear
+## If captions do not appear
 
 Try the original captions on the same video first. If those work but auto-translation fails, check HTTPS decryption and certificate trust for the active configuration. Also check whether another module rewrites `/api/timedtext`. Use **Config → Modules → Update Modules** to get updates. If your old install URL contains `Layout`, import the URL above once to switch to the current update path.
 
-### Upstream credits
+## Upstream credits
 
 - **CyberDoctor2023’s upstream project** addresses HTTP 429 errors on YouTube’s iOS auto-translation requests. It records the selected language, redirects the request to obtain the original captions, sends caption text to Google Translate, and returns the translation to the player. The redirect, caption parser, batched translation, caching, retries, and original single-language and bilingual modes come from upstream. [Upstream documentation](https://github.com/CyberDoctor2023/yt-autotrans#english)
 - **This Shadowrocket adaptation** loads the upstream request script directly and ships a modified copy of the upstream response script. It adds three parameter-menu languages, separate size and line-length settings for each language, and an optional translation-loading notification. [Upstream request script](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_request.js) · [Upstream response script](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_response.js) · [Adapted response script](./yt_autotrans_ios.js)
-
----
-
-<a name="zh-hans"></a>
-
-## 简体中文
-
-**简体中文** · [繁體中文](#zh-hant) · [ENGLISH](#en-us)
-
-在 iPhone 或 iPad 的 YouTube App 里播放视频时，用 Shadowrocket 翻译已有的字幕轨。默认只显示你在 YouTube 选定的译文，也可以把译文放在上方、原文放在下方。本模块基于 CyberDoctor2023 的 Surge 项目 **YT AutoTrans Error**。[上游项目](https://github.com/CyberDoctor2023/yt-autotrans)
-
-### 安装与首次使用
-
-1. 复制下方的简体中文模块地址。模块语言决定小火箭里「编辑参数」的文字；字幕目标语言在 YouTube 里选。
-2. 打开 **Shadowrocket → 配置 → 模块 → ＋**，粘贴地址并下载，勾选新模块。如果装过旧版或其他语言版，只启用其中一个。请求脚本和响应脚本会自动下载。
-3. 在**当前使用的配置**中打开 **HTTPS 解密**，确认小火箭证书显示「系统已信任」。模块会把 `www.youtube.com` 加入解密范围。如果证书尚未安装，先在「HTTPS 解密 → 证书」中生成并安装自己的证书，再到 **iOS 设置 → 通用 → 关于本机 → 证书信任设置** 启用完全信任。
-4. 连接小火箭，打开 YouTube，播放一段有字幕的视频。点 **⚙ → 字幕 → 自动翻译**，选择目标语言（例如中文〔简体〕）。视频需要有可用的原始字幕轨。
-   
-```text
-https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.zh-Hans.sgmodule
-```
-
-### 调整字幕
-
-在 **配置 → 模块 → 点模块名称 → 编辑参数** 中修改并保存，重新打开视频，再选一次字幕语言。
-
-| 参数 | 默认值 | 怎么调 |
-| --- | --- | --- |
-| 双语字幕 | 关 | 开启后上行译文、下行原文。 |
-| 译文字号 | 100 | 填 75～200，100 为默认大小。 |
-| 原文字号 | 100 | 范围同上；双语时生效。 |
-| 译文每行字数 | 0 | 0 随屏幕折行；1～200 限制每行字符数，含空格和标点。 |
-| 原文每行字数 | 0 | 给原文单独设置同样的行长规则。 |
-| 翻译中系统通知 | 开 | 等待 0.5 秒仍未翻完时可发送小火箭通知；需要 iOS 允许通知。 |
-
-例如，想让译文更醒目，可开启双语，译文字号填 **125**，原文字号填 **85**，两项行长都留 **0**。
-
-### 字幕没有出现时
-
-先用同一视频测试原文字幕。原文能显示而自动翻译失败时，检查当前配置的 HTTPS 解密、证书信任，以及是否有其他模块同时改写 `/api/timedtext`。更新可在 **配置 → 模块 → 更新模块** 中完成。若旧安装地址含 `Layout`，请用上方新地址重新导入一次。
-
-### 上游与本项目的分工
-
-- **上游**由 CyberDoctor2023 开发，针对 iOS YouTube 自动翻译字幕请求可能返回 HTTP 429 的问题。它记录所选目标语言，重定向以取得原始字幕，将字幕文本发往 Google 翻译接口，再把译文交回播放器。请求重定向、字幕解析、分批翻译、缓存、重试，以及原有的单语和双语模式，都来自上游。[原项目说明](https://github.com/CyberDoctor2023/yt-autotrans#中文)
-- **本项目**直接引用上游请求脚本；仓库中的响应脚本由上游响应脚本修改而来。Shadowrocket 版提供三种语言的参数菜单、译文与原文独立字号和行长，以及可关闭的翻译等待通知。[上游请求脚本](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_request.js) · [上游响应脚本](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_response.js) · [本版响应脚本](./yt_autotrans_ios.js)
-
----
-
-<a name="zh-hant"></a>
-
-## 繁體中文
-
-[简体中文](#zh-hans) · **繁體中文** · [ENGLISH](#en-us)
-
-在 iPhone 或 iPad 的 YouTube App 播放影片時，透過 Shadowrocket 翻譯現有的字幕軌。預設只顯示你在 YouTube 選擇的譯文，也可以讓上行顯示譯文、下行顯示原文。本模組改編自 CyberDoctor2023 的 Surge 專案 **YT AutoTrans Error**。[上游專案](https://github.com/CyberDoctor2023/yt-autotrans)
-
-### 安裝與首次使用
-
-1. 複製下方的繁體中文模組網址。模組語言決定 Shadowrocket 參數選單的文字；字幕的目標語言在 YouTube 選擇。
-2. 開啟 **Shadowrocket → 設定檔（Config）→ 模組 → ＋**，貼上網址下載並啟用模組。如果已安裝舊版或其他語言版本，請只啟用其中一個。請求與回應腳本會自動下載。
-3. 在**目前使用的設定檔**開啟 **HTTPS 解密**，確認 Shadowrocket 的憑證已受系統信任。模組會將 `www.youtube.com` 加入解密範圍。如果尚未安裝憑證，請在「HTTPS 解密 → 憑證」產生並安裝自己的憑證，再到 **iOS 設定 → 一般 → 關於本機 → 憑證信任設定** 啟用完整信任。
-4. 連上 Shadowrocket，在 YouTube 播放有字幕的影片。點 **⚙ → 字幕 → 自動翻譯**，選擇目標語言（例如中文〔繁體〕）。影片須有可用的原始字幕軌。
-
-```text
-https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.zh-Hant.sgmodule
-```
-
-### 調整字幕
-
-前往 **設定檔 → 模組 → 點選模組名稱 → 編輯參數**。儲存後重新開啟影片，再選一次字幕語言。
-
-| 參數 | 預設值 | 用法 |
-| --- | --- | --- |
-| 雙語字幕 | 關 | 開啟後上行顯示譯文，下行顯示原文。 |
-| 譯文字級 | 100 | 輸入 75～200，100 為預設大小。 |
-| 原文字級 | 100 | 範圍相同，顯示雙語時生效。 |
-| 譯文每行字數 | 0 | 0 依螢幕寬度換行；1～200 限制每行字元數，包含空格與標點。 |
-| 原文每行字數 | 0 | 可單獨設定原文的每行字數，規則相同。 |
-| 翻譯中系統通知 | 開 | 等候達 0.5 秒仍在翻譯時，可由 Shadowrocket 發送通知；須允許 iOS 通知。 |
-
-例如，若要讓譯文更醒目，可開啟雙語，將譯文字級設為 **125**、原文字級設為 **85**，兩項每行字數都保留 **0**。
-
-### 字幕未顯示時
-
-先在同一部影片測試原文字幕。若原文正常、自動翻譯失敗，請檢查目前設定檔的 HTTPS 解密與憑證信任，並確認是否有其他模組同時改寫 `/api/timedtext`。可在 **設定檔 → 模組 → 更新模組** 取得新版。舊安裝網址若含有 `Layout`，請以上方網址重新匯入一次。
-
-### 上游與本專案的分工
-
-- **上游**由 CyberDoctor2023 開發，處理 iOS YouTube 自動翻譯字幕請求可能收到 HTTP 429 的問題。它記錄目標語言，重新導向以取得原始字幕，將字幕文字送往 Google 翻譯介面，再將譯文傳回播放器。請求重新導向、字幕解析、分批翻譯、快取、重試，以及原有的單語與雙語模式，都來自上游。[原專案說明](https://github.com/CyberDoctor2023/yt-autotrans)
-- **本專案**直接引用上游的請求腳本，並以上游回應腳本為基礎修改。本版為 Shadowrocket 提供三種語言的參數選單、各自獨立的譯文與原文字級及每行字數，以及可關閉的翻譯等候通知。[上游請求腳本](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_request.js) · [上游回應腳本](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_response.js) · [本版回應腳本](./yt_autotrans_ios.js)
