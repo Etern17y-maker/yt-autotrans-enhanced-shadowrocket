@@ -115,6 +115,7 @@
 | 译文每行字数 | 0 | 0 表示随屏幕宽度自动折行；填 1～200 可指定每行上限，空格和标点均计入。 |
 | 原文每行字数 | 0 | 单独控制原文换行，规则与译文相同。 |
 | 翻译中系统通知 | 开 | 等待超过 0.5 秒仍未完成时可发送系统通知（需在 iOS 中允许 Shadowrocket 通知）；关闭后不影响正常翻译。 |
+| API 检测与错误通知 | 开 | 编号 4 的配置变更后，小火箭运行期间会在下次定时检查时查询模型列表。翻译错误也通过系统通知提醒。 |
 
 例如：开启「双语字幕」，将「译文字号」设为 **125**、「原文字号」设为 **85**，两项每行字数保持 **0**，即可让译文更醒目且随屏幕自动折行。
 
@@ -130,6 +131,10 @@
 | `4` | 自定义 AI 翻译 | 在「AI 接口地址」填服务商的 HTTPS Base URL（如以 `/v1` 结尾），也可填完整的 `/chat/completions` 地址。在「AI 密钥」填该服务商的 API Key，在「AI 模型名称」填控制台显示的模型 ID。 |
 
 选 `4` 时，请使用支持 OpenAI 兼容 Chat Completions 的聊天模型，例如通过阿里云百炼接入的通用千问模型。源语言和目标语言来自 YouTube；模型会收到字幕文本，所填接口会收到 AI 密钥。请使用你信任的服务商地址。
+
+启用系统设置里的 Shadowrocket 通知。修改编号 `4` 的地址、密钥或模型后，模块按分钟检查，配置有变化才查询 `/models`，不会为检测发起翻译。模型列表通过只说明接口返回了所填模型；实际翻译成功或失败另有提示。小火箭暂停时，检测会顺延。
+
+DeepSeek Flash 的字幕请求优先返回已完成的译文。较慢或较长的视频可能暂时保留部分原文；同一视频再次选择字幕时会复用已缓存的译文。
 
 例如，已保存微软和 DeepL 的密钥时，把编号从 `1` 改为 `2`，保存后重新打开视频，再选择字幕语言，即可改用 DeepL。关闭总开关即可恢复 Google。模块每次只调用选中的服务，额度和费用按该账户的套餐计算。分享配置或参数截图前，请移除密钥。
 
@@ -262,6 +267,7 @@
 | 譯文每行字數 | 0 | 0 表示依螢幕寬度自動換行；輸入 1～200 可指定每行字元上限（含空格與標點）。 |
 | 原文每行字數 | 0 | 單獨控制原文換行，規則同譯文。 |
 | 翻譯中系統通知 | 開 | 等候超過 0.5 秒仍未完成時推播系統通知（須在 iOS 中允許 Shadowrocket 通知）；關閉後不影響正常翻譯。 |
+| API 檢查與錯誤通知 | 開 | 編號 4 的設定變更後，小火箭執行期間會在下次定時檢查時查詢模型清單。翻譯錯誤也會透過系統通知提醒。 |
 
 例如：開啟「雙語字幕」，將「譯文字級」設為 **125**、「原文字級」設為 **85**，兩項每行字數保留 **0**，即可讓譯文更醒目且依螢幕自動換行。
 
@@ -277,6 +283,10 @@
 | `4` | 自訂 AI 翻譯 | 在「AI 端點位址」填入服務商的 HTTPS Base URL（例如以 `/v1` 結尾），也可填寫完整的 `/chat/completions` 位址。在「AI 金鑰」填入該服務商的 API Key，在「AI 模型名稱」填入控制台顯示的模型 ID。 |
 
 選擇 `4` 時，請使用支援 OpenAI 相容 Chat Completions 的聊天模型，例如透過阿里雲百煉使用的通用千問模型。來源與目標語言取自 YouTube；模型會收到字幕文字，指定的端點會收到 AI 金鑰。請使用你信任的服務商位址。
+
+請開啟系統設定裡的 Shadowrocket 通知。變更編號 `4` 的位址、金鑰或模型後，模組每分鐘檢查一次，設定有變更才查詢 `/models`，檢查本身不會送出翻譯。模型清單通過只代表端點傳回指定模型；實際翻譯成功或失敗會另行提示。小火箭暫停時，檢查會順延。
+
+DeepSeek Flash 的字幕請求會優先傳回已完成的譯文。較慢或較長的影片可能暫時保留部分原文；在同一影片重新選取字幕時會沿用已快取的譯文。
 
 例如，已儲存微軟與 DeepL 的金鑰時，將編號從 `1` 改為 `2`，儲存後重新開啟影片，再選一次字幕語言，即可改用 DeepL。關閉總開關即可恢復 Google。模組每次只呼叫選定的服務，用量及費用依該帳戶的方案計算。分享設定檔或參數截圖前，請移除金鑰。
 
@@ -409,6 +419,7 @@ After changing any parameters below and saving, reopen the video and select the 
 | Translation characters per line | 0 | 0 wraps automatically to screen width; 1–200 caps line length (spaces and punctuation included). |
 | Original characters per line | 0 | Controls original caption wrapping independently using the same rules. |
 | Translation loading notification | On | Sends a notification if translation is still pending after 0.5 seconds (requires iOS notification permission). Translation still works when turned off. |
+| API check and error notifications | On | After you change provider 4 settings, the next scheduled check queries its model list while Shadowrocket is running. Translation errors also trigger a notification. |
 
 For example, enable **Bilingual captions**, set **Translation size** to **125** and **Original text size** to **85**, and leave both line lengths at **0** for a more prominent translation that wraps naturally to your screen.
 
@@ -424,6 +435,10 @@ Google Translate works by default without an API key. To switch providers, open 
 | `4` | Custom AI translation | Set **AI base URL** to the provider’s HTTPS base URL (often ending in `/v1`) or its full `/chat/completions` endpoint. Enter the provider’s key in **AI API key** and the model ID from its console in **AI model name**. |
 
 For option `4`, use a chat model with an OpenAI-compatible Chat Completions endpoint, such as a general-purpose Qwen chat model on Alibaba Cloud Model Studio. YouTube supplies the source and target languages. The endpoint you enter receives the captions and your AI key, so use a provider you trust.
+
+Allow Shadowrocket notifications in iOS Settings. The module checks for changes every minute while running. When the endpoint, key, or model for option `4` changes, it queries `/models` without requesting a translation. A listed model confirms discovery only. Actual translation success and errors have separate notifications. Checks may be delayed while Shadowrocket is suspended.
+
+DeepSeek Flash returns completed translations within the player’s time budget. Slow or long tracks may retain some original captions. Selecting the track again reuses translations already cached for the same video.
 
 For example, if you have saved both Microsoft and DeepL keys, change `1` to `2`, save, reopen the video, and select the caption language again to use DeepL. Turn the switch off to return to Google. Only the selected provider receives translation requests. Its account quotas and pricing apply. Remove credentials before sharing a configuration or a screenshot of these fields.
 

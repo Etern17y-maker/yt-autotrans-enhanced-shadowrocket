@@ -37,6 +37,7 @@
 | 译文每行字数 | 0 | 0 表示随屏幕宽度自动折行；填 1～200 可限制单行字数（含空格与标点）。 |
 | 原文每行字数 | 0 | 单独控制原文的每行字数，规则同译文。 |
 | 翻译中系统通知 | 开 | 等待超过 0.5 秒仍未完成翻译时推送通知（需在 iOS 中允许 Shadowrocket 通知）。 |
+| API 检测与错误通知 | 开 | 编号 4 的配置变更后，小火箭运行期间会在下次定时检查时查询模型列表。翻译错误也通过系统通知提醒。 |
 
 **推荐示例**：若希望译文更醒目，可开启「双语字幕」，将「译文字号」设为 **125**、「原文字号」设为 **85**，两项每行字数保持 **0**。
 
@@ -96,6 +97,7 @@
 | 譯文每行字數 | 0 | 0 表示依螢幕寬度自動換行；輸入 1～200 可限制每行字元數（含空格與標點）。 |
 | 原文每行字數 | 0 | 單獨設定原文的每行字數，規則同譯文。 |
 | 翻譯中系統通知 | 開 | 等候達 0.5 秒仍未完成翻譯時，由 Shadowrocket 推播通知（須允許 iOS 通知）。 |
+| API 檢查與錯誤通知 | 開 | 編號 4 的設定變更後，小火箭執行期間會在下次定時檢查時查詢模型清單。翻譯錯誤也會透過系統通知提醒。 |
 
 **推薦範例**：若希望譯文更醒目，可開啟「雙語字幕」，將「譯文字級」設為 **125**、「原文字級」設為 **85**，兩項每行字數均保留 **0**。
 
@@ -155,6 +157,7 @@ Go to **Config → Modules**, tap the module name, and select **Edit Parameters*
 | Translation characters per line | 0 | Use 0 to wrap automatically to screen width, or 1–200 to cap line length (spaces and punctuation included). |
 | Original characters per line | 0 | Sets an independent line-length limit for original captions using the same rules. |
 | Translation loading notification | On | Sends a Shadowrocket notification if translation is still pending after 0.5 seconds (requires iOS notification permission). |
+| API check and error notifications | On | After you change provider 4 settings, the next scheduled check queries its model list while Shadowrocket is running. Translation errors also trigger a notification. |
 
 **Example**: For a more prominent translation, enable **Bilingual captions**, set **Translation size** to **125** and **Original text size** to **85**, and leave both line lengths at **0**.
 
