@@ -38,6 +38,7 @@ const TRANSLATE_FAILED_TEXT = "[YT AutoTrans] translate failed\n已拿到 tlang 
 
 let body = $response.body || "";
 let headers = Object.assign({}, $response.headers || {});
+let serviceFailure = "";
 const translateStats = {
   postError: 0,
   postHttp: 0,
@@ -130,11 +131,16 @@ function parseArguments() {
 
   const mode = String(argument.mode || argument.Mode || "").toLowerCase();
   const debug = String(argument.debug || argument.Debug || "translate").toLowerCase();
-  const provider = String(argument.provider || argument.Provider || "google").toLowerCase();
-
-  if (provider && provider !== "google") {
-    console.log("YT AutoTrans provider fallback to google: " + provider);
+  function setting(name) {
+    const value = String(argument[name] || "").trim();
+    return value === "-" ? "" : value;
   }
+  options.provider = (setting("provider") || setting("Provider") || "google").toLowerCase();
+  if (options.provider === "azure") options.provider = "microsoft";
+  const keyNames = { microsoft: "azureKey", deepl: "deeplKey", youdao: "youdaoSecret" };
+  options.apiKey = setting(keyNames[options.provider]);
+  options.region = setting("azureRegion");
+  options.appId = setting("youdaoId");
 
   if (mode === "single" || mode === "mono" || mode === "translate" || mode === "translation-only") {
     options.showOnly = true;
@@ -842,6 +848,9 @@ function hasTranslateRedirectBlock() {
 }
 
 function translateFailureText(status) {
+  if (options.provider !== "google") {
+    return "[YT AutoTrans] " + options.provider + " · " + (serviceFailure || status);
+  }
   if (translateStats.getSorry > 0 || translateStats.postSorry > 0) {
     return "[YT AutoTrans] Google Sorry / 风控\ntranslate.googleapis.com 被重定向到 Google Sorry 页面。\n请更换更干净的节点，或稍后重试。";
   }
@@ -1058,6 +1067,152 @@ function translateTextByPost(text, sourceLang, targetLang, callback) {
   );
 }
 
+// The keyed APIs accept arrays of cues. Match results locally so translation never changes timestamps.
+function serviceLanguage(provider, value, target) {
+  const lang = String(value || "auto").replace(/_/g, "-").toLowerCase();
+  const base = lang.split("-")[0];
+  const traditional = /^zh-(tw|hk|mo|hant)(-|$)/.test(lang);
+  if (base === "zh") {
+    if (provider === "deepl") return target ? (traditional ? "ZH-HANT" : "ZH-HANS") : "ZH";
+    if (provider === "youdao") return traditional ? "zh-CHT" : "zh-CHS";
+    return traditional ? "zh-Hant" : "zh-Hans";
+  }
+  if (provider === "deepl") {
+    if (target && ["en-us", "en-gb", "pt-br", "pt-pt"].includes(lang)) return lang.toUpperCase();
+    return ({ iw: "HE", in: "ID", nb: "NB", no: "NB" })[base] || base.toUpperCase();
+  }
+  if (provider === "microsoft" && /^pt-pt$|^fr-ca$|^sr-(latn|cyrl)$/.test(lang)) return lang;
+  return ({ iw: "he", in: "id", jw: "jv" })[base] || base;
+}
+
+// SHA-256 over UTF-8 for Youdao v3 signing, including WebView hosts without crypto.subtle.
+function sha256(text) {
+  const constants = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ];
+  const state = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  // Signing truncation can cut a surrogate pair. Encode isolated surrogates as U+FFFD.
+  const data = [];
+  for (const char of text) {
+    let cp = char.codePointAt(0);
+    if (cp >= 0xd800 && cp <= 0xdfff) cp = 0xfffd;
+    if (cp < 0x80) data.push(cp);
+    else if (cp < 0x800) data.push(0xc0 | cp >> 6, 0x80 | cp & 63);
+    else if (cp < 0x10000) data.push(0xe0 | cp >> 12, 0x80 | cp >> 6 & 63, 0x80 | cp & 63);
+    else data.push(0xf0 | cp >> 18, 0x80 | cp >> 12 & 63, 0x80 | cp >> 6 & 63, 0x80 | cp & 63);
+  }
+  const padded = new Uint8Array(Math.ceil((data.length + 9) / 64) * 64);
+  padded.set(data);
+  padded[data.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 4, data.length * 8); // Signing inputs are bounded by the API request limit.
+  const words = new Uint32Array(64);
+  function rotate(x, n) { return (x >>> n) | (x << (32 - n)); }
+  for (let pos = 0; pos < padded.length; pos += 64) {
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) words[i] = view.getUint32(pos + i * 4);
+      else {
+        const x = words[i - 15], y = words[i - 2];
+        words[i] = words[i - 16] + (rotate(x,7) ^ rotate(x,18) ^ (x >>> 3))
+          + words[i - 7] + (rotate(y,17) ^ rotate(y,19) ^ (y >>> 10));
+      }
+    }
+    let [a,b,c,d,e,f,g,h] = state;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotate(e,6) ^ rotate(e,11) ^ rotate(e,25)) + ((e & f) ^ (~e & g)) + constants[i] + words[i]) | 0;
+      const t2 = ((rotate(a,2) ^ rotate(a,13) ^ rotate(a,22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
+    }
+    [a,b,c,d,e,f,g,h].forEach((x,i) => { state[i] = (state[i] + x) >>> 0; });
+  }
+  return state.map(x => x.toString(16).padStart(8, "0")).join("");
+}
+
+function serviceRequest(texts, sourceLang, targetLang, config) {
+  const provider = config.provider;
+  const from = serviceLanguage(provider, sourceLang, false);
+  const to = serviceLanguage(provider, targetLang, true);
+  const headers = { "Content-Type": "application/json" };
+  const request = { headers, timeout: REQUEST_TIMEOUT, "auto-redirect": false };
+  if (provider === "microsoft") {
+    request.url = "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=" + encodeURIComponent(to);
+    if (from !== "auto") request.url += "&from=" + encodeURIComponent(from);
+    headers["Ocp-Apim-Subscription-Key"] = config.apiKey;
+    if (config.region) headers["Ocp-Apim-Subscription-Region"] = config.region;
+    request.body = JSON.stringify(texts.map(Text => ({ Text })));
+  } else if (provider === "deepl") {
+    const host = config.apiKey.endsWith(":fx") ? "api-free.deepl.com" : "api.deepl.com";
+    request.url = "https://" + host + "/v2/translate";
+    headers.Authorization = "DeepL-Auth-Key " + config.apiKey;
+    const payload = { text: texts, target_lang: to };
+    if (from !== "AUTO") payload.source_lang = from;
+    request.body = JSON.stringify(payload);
+  } else {
+    request.url = "https://openapi.youdao.com/v2/api";
+    headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8";
+    const curtime = String(Math.floor(Date.now() / 1000));
+    const salt = String(Date.now()) + "-" + Math.random().toString(36).slice(2);
+    const query = texts.join("");
+    const input = query.length > 20 ? query.slice(0,10) + query.length + query.slice(-10) : query;
+    const sign = sha256(config.appId + input + salt + curtime + config.apiKey);
+    const fields = { from, to, appKey: config.appId, signType: "v3", curtime, salt, sign };
+    request.body = texts.map(text => "q=" + encodeURIComponent(text)).concat(
+      Object.keys(fields).map(key => key + "=" + encodeURIComponent(fields[key]))
+    ).join("&");
+  }
+  return request;
+}
+
+function serviceTranslations(data, texts, provider) {
+  if (provider === "youdao") {
+    const byQuery = new Map();
+    for (const row of data.translateResults || []) byQuery.set(row.query, row.translation);
+    return texts.map(text => byQuery.get(text));
+  }
+  const rows = provider === "deepl" ? data.translations : data;
+  if (!Array.isArray(rows) || rows.length !== texts.length) return [];
+  return rows.map(row => provider === "deepl" ? row.text : row.translations[0].text);
+}
+
+function translateServiceChunk(chunk, source, target, callback) {
+  const texts = chunk.map(item => item.text);
+  function fail(reason) {
+    serviceFailure = reason;
+    callback(null);
+  }
+  let request;
+  try {
+    request = serviceRequest(texts, source, target, options);
+  } catch (error) {
+    fail("request encoding");
+    return;
+  }
+  $httpClient.post(request, function (error, response, data) {
+    if (error || !response) return fail("network / timeout");
+    const status = Number(response.status || response.statusCode);
+    if (status < 200 || status >= 300) return fail("HTTP " + status);
+    let translations;
+    try {
+      const result = JSON.parse(data);
+      if (options.provider === "youdao" && !result.translateResults && /^\d+$/.test(result.errorCode)) {
+        return fail("API " + result.errorCode);
+      }
+      translations = serviceTranslations(result, texts, options.provider);
+    } catch (error) {
+      return fail("invalid response");
+    }
+    if (!translations.some(t => typeof t === "string" && t.trim())) return fail("empty response");
+    callback(translations);
+  });
+}
+
 function translateText(text, sourceLang, targetLang, callback) {
   translateTextByPost(text, sourceLang, targetLang, function (translatedText) {
     if (translatedText) {
@@ -1105,7 +1260,8 @@ function buildChunks(items, maxChunks, maxTranslateBodyLength) {
   let current = [];
   let currentText = "";
   const limit = maxChunks || MAX_CHUNKS_PER_RESPONSE;
-  const textLimit = maxTranslateBodyLength || MAX_TRANSLATE_BODY_LENGTH;
+  const textLimit = options.provider === "youdao" ? 5000 : maxTranslateBodyLength || MAX_TRANSLATE_BODY_LENGTH;
+  const entryLimit = options.provider === "deepl" ? 50 : options.provider === "microsoft" ? 1000 : Infinity;
 
   for (let index = 0; index < items.length; index += 1) {
     if (!items[index].text || items[index].translated) {
@@ -1122,7 +1278,7 @@ function buildChunks(items, maxChunks, maxTranslateBodyLength) {
 
     if (
       current.length > 0 &&
-      encodeURIComponent(nextText).length > textLimit
+      (current.length >= entryLimit || encodeURIComponent(nextText).length > textLimit)
     ) {
       chunks.push(current);
       current = [nextItem];
@@ -1376,8 +1532,15 @@ if (!meta) {
   $done({
     headers: headers
   });
+} else if (!["google", "microsoft", "deepl", "youdao"].includes(options.provider)) {
+  consumeMeta(metaState);
+  finishDiagnostic("invalid-provider", "[YT AutoTrans] Choose google, microsoft, deepl or youdao.");
+} else if (options.provider !== "google" && (!options.apiKey || (options.provider === "youdao" && !options.appId))) {
+  consumeMeta(metaState);
+  finishDiagnostic("missing-credentials", "[YT AutoTrans] " + options.provider + " · 请在模块参数填写凭据 / Check credentials in Edit Parameters.");
 } else {
-  const stateUrl = canonicalTimedtextUrl(meta.cleanUrl || $request.url);
+  const stateUrl = canonicalTimedtextUrl(meta.cleanUrl || $request.url) +
+    (options.provider === "google" ? "" : "|" + options.provider);
   const key = cacheKey(stateUrl, meta.targetLang);
   const reloadStateKey = reloadKey(stateUrl, meta.targetLang);
   const cache = getTranslationCache(key);
@@ -1460,12 +1623,20 @@ if (!meta) {
       });
     }
 
-    function completeOne(translatedText) {
+    function completeOne(translatedText, chunk) {
       if (finished) {
         return;
       }
 
-      if (translatedText) {
+      if (Array.isArray(translatedText)) {
+        translatedText.forEach(function (value, i) {
+          if (typeof value !== "string" || !value.trim()) return;
+          const index = chunk[i].index;
+          items[index].translated = cleanSpeakerMarkers(value.trim());
+          cache.items[String(index)] = items[index].translated;
+          translatedCount++;
+        });
+      } else if (translatedText) {
         const appliedCount = applyMarkedTranslations(translatedText, items, cache);
         translatedCount += appliedCount;
 
@@ -1498,15 +1669,15 @@ if (!meta) {
         nextChunkIndex += 1;
         activeCount += 1;
 
-        translateText(
-          makeMarkedText(chunk),
-          meta.sourceLang || "auto",
-          meta.targetLang,
-          function (translatedText) {
-            activeCount -= 1;
-            completeOne(translatedText);
-          }
-        );
+        function received(result) {
+          activeCount -= 1;
+          completeOne(result, chunk);
+        }
+        if (options.provider === "google") {
+          translateText(makeMarkedText(chunk), meta.sourceLang || "auto", meta.targetLang, received);
+        } else {
+          translateServiceChunk(chunk, meta.sourceLang || "auto", meta.targetLang, received);
+        }
       }
     }
 
