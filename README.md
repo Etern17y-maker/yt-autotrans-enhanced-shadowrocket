@@ -6,7 +6,7 @@
 
 **简体中文** · [繁體中文](#zh-hant) · [ENGLISH](#en-us)
 
-在 iPhone 或 iPad 的 YouTube App 中播放视频时，通过 Shadowrocket（俗称「小火箭」）翻译视频已有的字幕轨。默认仅显示你在 YouTube 中选择的目标译文，也可开启双语模式（上行译文、下行原文）。本模块改编自 CyberDoctor2023 的 Surge 项目 **YT AutoTrans Error**（[上游项目](https://github.com/CyberDoctor2023/yt-autotrans)）。
+**可修复 YouTube 字幕自动翻译失效的问题。** 如果 iPhone 或 iPad 上的 YouTube 能显示原文字幕，选择「自动翻译」后却提示「加载字幕时出错」，这个 Shadowrocket（小火箭）模块可以翻译已有的原文字幕，并在播放器中显示译文。默认仅显示你在 YouTube 中选择的目标译文，也可开启双语模式（上行译文、下行原文）。本模块改编自 CyberDoctor2023 的 Surge 项目 **YT AutoTrans Error**（[上游项目](https://github.com/CyberDoctor2023/yt-autotrans)）。
 
 ### 安装与首次使用
 
@@ -61,7 +61,7 @@
 
 [简体中文](#zh-hans) · **繁體中文** · [ENGLISH](#en-us)
 
-在 iPhone 或 iPad 的 YouTube App 播放影片時，透過 Shadowrocket 翻譯影片現有的字幕軌。預設僅顯示你在 YouTube 選擇的目標譯文，也可開啟雙語模式（上行譯文、下行原文）。本模組改編自 CyberDoctor2023 的 Surge 專案 **YT AutoTrans Error**（[上游專案](https://github.com/CyberDoctor2023/yt-autotrans)）。
+**可修復 YouTube 字幕自動翻譯失效的問題。** 如果 iPhone 或 iPad 上的 YouTube 能顯示原文字幕，選擇「自動翻譯」後卻無法載入譯文，這個 Shadowrocket 模組可以翻譯現有的原文字幕，並在播放器中顯示譯文。預設僅顯示你在 YouTube 選擇的目標譯文，也可開啟雙語模式（上行譯文、下行原文）。本模組改編自 CyberDoctor2023 的 Surge 專案 **YT AutoTrans Error**（[上游專案](https://github.com/CyberDoctor2023/yt-autotrans)）。
 
 ### 安裝與首次使用
 
@@ -116,7 +116,7 @@
 
 [简体中文](#zh-hans) · [繁體中文](#zh-hant) · **ENGLISH**
 
-Translate existing caption tracks in the YouTube app on iPhone and iPad using Shadowrocket. By default, only your selected translation is displayed; bilingual mode shows the translation above the original text. Adapted from **YT AutoTrans Error**, a Surge project by CyberDoctor2023 ([upstream project](https://github.com/CyberDoctor2023/yt-autotrans)).
+**This Shadowrocket module can fix YouTube caption auto-translation on iPhone and iPad.** If the original captions work but selecting Auto-translate gives you a loading error, the module translates the original captions and displays them in the player. By default, only your selected translation is displayed; bilingual mode shows the translation above the original text. Adapted from **YT AutoTrans Error**, a Surge project by CyberDoctor2023 ([upstream project](https://github.com/CyberDoctor2023/yt-autotrans)).
 
 ### Installation & Quick Start
 
