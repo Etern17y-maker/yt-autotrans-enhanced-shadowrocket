@@ -115,7 +115,7 @@
 | 译文每行字数 | 0 | 0 表示随屏幕宽度自动折行；填 1～200 可指定每行上限，空格和标点均计入。 |
 | 原文每行字数 | 0 | 单独控制原文换行，规则与译文相同。 |
 | 翻译中系统通知 | 开 | 等待超过 0.5 秒仍未完成时可发送系统通知（需在 iOS 中允许 Shadowrocket 通知）；关闭后不影响正常翻译。 |
-| 翻译错误通知 | 开 | 翻译失败时显示原因。同一视频的相同错误在一分钟内只提醒一次。 |
+| 翻译错误通知 | 开 | 默认 Google 翻译和第三方服务均会报告最终失败的原因，包括部分字幕缺失。Google 备用请求成功时不会报错。同一视频的相同错误在一分钟内只提醒一次。 |
 
 例如：开启「双语字幕」，将「译文字号」设为 **125**、「原文字号」设为 **85**，两项每行字数保持 **0**，即可让译文更醒目且随屏幕自动折行。
 
@@ -267,7 +267,7 @@ DeepSeek Flash 的字幕请求优先返回已完成的译文。较慢或较长�
 | 譯文每行字數 | 0 | 0 表示依螢幕寬度自動換行；輸入 1～200 可指定每行字元上限（含空格與標點）。 |
 | 原文每行字數 | 0 | 單獨控制原文換行，規則同譯文。 |
 | 翻譯中系統通知 | 開 | 等候超過 0.5 秒仍未完成時推播系統通知（須在 iOS 中允許 Shadowrocket 通知）；關閉後不影響正常翻譯。 |
-| 翻譯錯誤通知 | 開 | 翻譯失敗時顯示原因。同一影片的相同錯誤在一分鐘內僅提醒一次。 |
+| 翻譯錯誤通知 | 開 | 預設 Google 翻譯與第三方服務都會回報最終失敗的原因，包括部分字幕缺失。Google 備用請求成功時不會報錯。同一影片的相同錯誤在一分鐘內僅提醒一次。 |
 
 例如：開啟「雙語字幕」，將「譯文字級」設為 **125**、「原文字級」設為 **85**，兩項每行字數保留 **0**，即可讓譯文更醒目且依螢幕自動換行。
 
@@ -419,7 +419,7 @@ After changing any parameters below and saving, reopen the video and select the 
 | Translation characters per line | 0 | 0 wraps automatically to screen width; 1–200 caps line length (spaces and punctuation included). |
 | Original characters per line | 0 | Controls original caption wrapping independently using the same rules. |
 | Translation loading notification | On | Sends a notification if translation is still pending after 0.5 seconds (requires iOS notification permission). Translation still works when turned off. |
-| Translation error notifications | On | Shows the reason a translation failed. Repeated errors of the same kind on a video are muted for one minute. |
+| Translation error notifications | On | Reports failures for Google and third-party services, including missing captions. A successful Google fallback does not trigger an error. Repeated errors of the same kind on a video are muted for one minute. |
 
 For example, enable **Bilingual captions**, set **Translation size** to **125** and **Original text size** to **85**, and leave both line lengths at **0** for a more prominent translation that wraps naturally to your screen.
 
