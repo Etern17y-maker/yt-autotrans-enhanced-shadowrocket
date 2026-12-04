@@ -15,6 +15,7 @@ Translate an existing caption track in the YouTube app on iPhone or iPad using S
 1. Copy the English module URL below. The module language controls Shadowrocket’s parameter labels. Choose the caption translation language separately in YouTube.
 2. Open **Shadowrocket → Config → Modules → ＋**, paste the URL, download the module, and enable it. If you have an older copy or another language edition, enable only one. Shadowrocket downloads the request and response scripts automatically.
 3. Under **Config → Local Files**, tap **ⓘ** beside the profile with the blue checkmark. Open **HTTPS Decryption** and turn on the first switch. The separate HTTP/2 switch can stay off. Check the hostname list for `www.youtube.com` and use the green **+** to add it if missing. Once the certificate shows as trusted by iOS, tap **✓** in the upper right to save. [First-time certificate setup with screenshots (Simplified Chinese)](./docs/ios-setup.zh-Hans.md#https-decryption)
+   **Certificate risk.** Trust only a CA you generated on this iPhone. Shadowrocket can decrypt traffic for matching hosts, and caption text is sent to Google for translation.
 4. Connect Shadowrocket and play a video with captions in YouTube. Tap **⚙ → Captions → Auto-translate** and select your target language. The video needs an available source caption track.
 
 ```text
@@ -64,6 +65,7 @@ Original contributions to this adaptation are MIT-licensed. You may reuse, modif
 1. 复制下方的简体中文模块地址。模块语言决定小火箭里「编辑参数」的文字；字幕目标语言在 YouTube 里选。
 2. 打开 **Shadowrocket → 配置 → 模块 → ＋**，粘贴地址并下载，勾选新模块。如果装过旧版或其他语言版，只启用其中一个。请求脚本和响应脚本会自动下载。
 3. 回到「配置 → 本地文件」，点**蓝色勾右侧的 ⓘ**，在「本地映射」下面打开「HTTPS 解密」。打开最上方的同名开关，HTTP/2 开关可以保持关闭。在「域名」确认有 `www.youtube.com`，缺少时用绿色「＋」添加。证书显示「系统已信任」后，点右上角 ✓ 保存。[首次安装证书的图解](./docs/ios-setup.zh-Hans.md#https-decryption)
+   **证书风险。** 只信任本人在这台 iPhone 上生成的 CA。小火箭能解密匹配域名的流量，待翻译字幕会发送给 Google。
 4. 连接小火箭，打开 YouTube，播放一段有字幕的视频。点 **⚙ → 字幕 → 自动翻译**，选择目标语言（例如中文〔简体〕）。视频需要有可用的原始字幕轨。
    
 ```text
@@ -113,6 +115,7 @@ https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowroc
 1. 複製下方的繁體中文模組網址。模組語言決定 Shadowrocket 參數選單的文字；字幕的目標語言在 YouTube 選擇。
 2. 開啟 **Shadowrocket → 設定檔（Config）→ 模組 → ＋**，貼上網址下載並啟用模組。如果已安裝舊版或其他語言版本，請只啟用其中一個。請求與回應腳本會自動下載。
 3. 回到「設定檔 → 本機檔案」，點**藍色勾號右側的 ⓘ**，在「本機對應」下方找到「HTTPS 解密」。開啟最上方的同名開關，HTTP/2 選項可維持關閉。在網域清單確認有 `www.youtube.com`，缺少時用綠色「＋」加入。確認憑證已受系統信任，再點右上角 ✓ 儲存。[首次安裝憑證圖解（簡體中文）](./docs/ios-setup.zh-Hans.md#https-decryption)
+   **憑證風險。** 只信任自己在這台 iPhone 產生的 CA。Shadowrocket 能解密符合網域設定的流量，待翻譯的字幕會傳送給 Google。
 4. 連上 Shadowrocket，在 YouTube 播放有字幕的影片。點 **⚙ → 字幕 → 自動翻譯**，選擇目標語言（例如中文〔繁體〕）。影片須有可用的原始字幕軌。
 
 ```text
