@@ -45,8 +45,6 @@
 
 打开 **配置 → 模块 → 点击模块名称 → 编辑参数**。默认关闭「启用第三方API」，使用 Google 翻译，无需密钥。要使用自己的账户，打开此开关，在「翻译服务（编号）」填 `1`（微软）、`2`（DeepL）、`3`（有道）或 `4`（自定义 AI 翻译），再填写对应凭据。可同时保存多家的凭据，切换时只改编号。 编号 `4` 支持 OpenAI 兼容的 Chat Completions 接口。填写服务商提供的 HTTPS 接口地址、API 密钥和模型名称。
 
-Google、微软、DeepL、有道和自定义 AI 都会分批翻译，整轨完成才显示。播放器重试时会复用缓存并接着翻缺句。模块按剩余批数动态调整并发，每轮最多等 6.5 秒收译文，给 7.5 秒上限留出返回余量。
-
 ### 排查与更新
 
 - **字幕未显示**：先在同一视频中测试原文字幕是否正常。若原文正常而自动翻译失败，请检查当前配置的「HTTPS 解密」开关、证书信任状态，以及是否有其他模块同时改写 `/api/timedtext`。
@@ -107,8 +105,6 @@ Google、微软、DeepL、有道和自定义 AI 都会分批翻译，整轨完�
 
 開啟 **設定檔 → 模組 → 點選模組名稱 → 編輯參數**。預設關閉「啟用第三方API」，使用 Google 翻譯，無需金鑰。若要使用自己的帳戶，開啟此選項，在「翻譯服務（編號）」填入 `1`（微軟）、`2`（DeepL）、`3`（有道）或 `4`（自訂 AI 翻譯），再填入對應憑證。可以同時儲存多家服務的金鑰，切換時只需變更編號。 編號 `4` 支援 OpenAI 相容的 Chat Completions 介面。填入服務商提供的 HTTPS 端點位址、API 金鑰與模型名稱。
 
-Google、微軟、DeepL、有道和自訂 AI 都會分批翻譯，整條字幕軌完成才顯示。播放器重試時會沿用快取並接續翻譯缺句。模組依剩餘批數動態調整並行數，每輪最多等候 6.5 秒收取譯文，為 7.5 秒上限預留回傳時間。
-
 ### 疑難排解與更新
 
 - **字幕未顯示**：請先在同一部影片測試原文字幕。若原文正常而自動翻譯失敗，請檢查目前設定檔的「HTTPS 解密」開關、憑證信任狀態，以及是否有其他模組同時改寫 `/api/timedtext`。
@@ -168,8 +164,6 @@ Go to **Config → Modules**, tap the module name, and select **Edit Parameters*
 ### Choose a translation provider
 
 Open **Config → Modules → tap the module name → Edit Parameters**. With **Enable third-party API** off (the default), the module uses Google Translate without an API key. To use your own account, turn the switch on, set **Translation provider (number)** to `1` (Microsoft), `2` (DeepL), `3` (Youdao), or `4` (Custom AI translation), and enter that provider’s credentials. You can save credentials for several providers and switch by changing the number. Option `4` supports OpenAI-compatible Chat Completions. Enter the provider’s HTTPS base URL, API key, and model name.
-
-Google, Microsoft, DeepL, Youdao and custom AI translate the entire track before displaying captions. Player retries reuse cached translations and resume missing cues. Concurrency adapts to the remaining work. Each response script waits up to 6.5 seconds for translations, leaving headroom under the 7.5-second limit.
 
 ### Troubleshooting & Updates
 
