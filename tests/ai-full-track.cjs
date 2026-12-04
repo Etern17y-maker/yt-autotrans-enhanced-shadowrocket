@@ -32,11 +32,13 @@ function providerReply(provider, rows, translate) {
   }
 }
 
+let redirectTime = 1000000;
 function play(count, provider, { drop, stall, store = new Map(), bilingual = false, batchDelay = 1400, repairDelay = 1200,
   alterRows, writeCache } = {}) {
   const calls = [], notices = [], logs = [], timers = [], seen = new Set();
   const active = { fresh: 0, repair: 0 }, peak = { fresh: 0, repair: 0, total: 0 };
-  let now = 1000000, output, doneCount = 0;
+  const createdAt = ++redirectTime;
+  let now = createdAt, output, doneCount = 0;
   class Clock extends Date { static now() { return now; } }
   function schedule(fn, ms) { timers.push({ at: now + ms, fn }); }
   const cues = Array.from({length: count}, (_, i) => '<p t="' + i * 1000 + '" d="900">Cue ' + i + '</p>');
@@ -48,7 +50,7 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
       azureKey: "mock", deeplKey: "mock", youdaoId: "mock", youdaoSecret: "mock", aiModel: "mock", aiKey: "mock",
       aiBaseUrl: "https://mock.invalid", bilingual: String(bilingual), notify: "false", notifyErrors: "true" },
     $persistentStore: {
-      read: key => key.startsWith("yt_tt_meta_") ? JSON.stringify({sourceLang: "en", targetLang: "zh-Hans", expiresAt: now + 120000}) : store.get(key),
+      read: key => key.startsWith("yt_tt_meta_") ? JSON.stringify({sourceLang: "en", targetLang: "zh-Hans", createdAt, expiresAt: createdAt + 120000}) : store.get(key),
       write: (value, key) => writeCache && key.startsWith("yt_tt_resume_") && !key.endsWith("_owner")
         ? writeCache(store, value, key) : store.set(key, value)
     },
@@ -93,8 +95,8 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
     event.fn();
   }
   assert.equal(doneCount, 1);
-  assert(now - 1000000 <= 6500);
-  return {output, calls, peak, notices, logs, store, elapsed: now - 1000000};
+  assert(now - createdAt <= 6500);
+  return {output, calls, peak, notices, logs, store, elapsed: now - createdAt};
 }
 
 // More than 24 fresh batches, including one cue that requires repair.

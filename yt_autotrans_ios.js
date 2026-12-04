@@ -23,11 +23,6 @@ const LONG_TRACK_ITEM_COUNT = 900;
 const MAX_SEGMENT_WIDTH = 92;
 const MAX_SEGMENT_WORDS = 16;
 const MIN_SENTENCE_WIDTH = 24;
-const SHORT_CONTEXT_WIDTH = 92;
-const SHORT_CONTEXT_WORDS = 16;
-const SHORT_TOKEN_LIMIT = 2;
-const SHORT_DISPLAY_WIDTH = 14;
-const SHORT_DURATION_MS = 1200;
 const CACHE_VERSION = 20;
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const NO_META_TEXT = "[YT AutoTrans] skipped=no-meta\n响应脚本已命中，但没有找到 tlang 元数据。\n请检查本次请求前是否有 youtube-timedtext-request 302。";
@@ -205,28 +200,23 @@ function clearStoreKey(key) {
 function getMetaState() {
   const exactKey = metaKey($request.url);
   const canonicalKey = metaKey(canonicalTimedtextUrl($request.url));
-  const exactMeta = readJson(exactKey);
-  const canonicalMeta = exactKey === canonicalKey ? null : readJson(canonicalKey);
-  const meta = exactMeta || canonicalMeta;
+  const exact = readJson(exactKey);
+  const canonical = exactKey === canonicalKey ? null : readJson(canonicalKey);
+  // A later redirect can update the canonical entry while the exact alias is stale.
+  const meta = [exact, canonical]
+    .filter(entry => entry && entry.targetLang && entry.expiresAt > Date.now())
+    .sort((a, b) => (b.createdAt || b.expiresAt) - (a.createdAt || a.expiresAt))[0];
+  if (!meta) return null;
 
-  if (!meta || !meta.targetLang || !meta.expiresAt || Date.now() > meta.expiresAt) {
-    return null;
-  }
-
-  return {
-    meta: meta,
-    keys: exactKey === canonicalKey ? [exactKey] : [exactKey, canonicalKey]
-  };
+  const usedKey = "yt_tt_used_" + canonicalKey + "_" + meta.targetLang;
+  const stamp = meta.createdAt || meta.expiresAt;
+  if (readJson(usedKey) >= stamp) return null;
+  return {meta, usedKey, stamp};
 }
 
-function consumeMeta(metaState) {
-  if (!metaState || !metaState.keys) {
-    return;
-  }
-
-  for (let index = 0; index < metaState.keys.length; index += 1) {
-    clearStoreKey(metaState.keys[index]);
-  }
+function consumeMeta(state) {
+  // Mark only this language and redirect generation. Never clear a newer redirect.
+  if (readJson(state.usedKey) < state.stamp) writeJson(state.usedKey, state.stamp);
 }
 
 function getTranslationCache(key) {
@@ -545,65 +535,6 @@ function clampOverlappingDurations(items) {
   }
 }
 
-function itemNumberAttr(item, key) {
-  const attrs = parseAttrs(item.attrs);
-  return Number(attrs[key] || 0);
-}
-
-function itemDuration(item) {
-  return itemNumberAttr(item, "d");
-}
-
-function joinSubtitleText(left, right) {
-  return (String(left || "") + " " + String(right || "")).replace(/\s+/g, " ").trim();
-}
-
-function isBracketCue(text) {
-  return /^\s*\[[^\]]+\]\s*$/.test(String(text || ""));
-}
-
-function isShortCue(item) {
-  return (
-    item &&
-    item.text &&
-    !isBracketCue(item.text) &&
-    (
-      tokenCount(item.text) <= SHORT_TOKEN_LIMIT ||
-      displayWidth(item.text) <= SHORT_DISPLAY_WIDTH ||
-      itemDuration(item) <= SHORT_DURATION_MS
-    )
-  );
-}
-
-function canUseContext(text) {
-  return (
-    text &&
-    displayWidth(text) <= SHORT_CONTEXT_WIDTH &&
-    tokenCount(text) <= SHORT_CONTEXT_WORDS
-  );
-}
-
-function addShortCueContext(items) {
-  for (let index = 0; index < items.length; index += 1) {
-    const item = items[index];
-
-    if (!isShortCue(item)) {
-      continue;
-    }
-
-    const previous = items[index - 1];
-    const next = items[index + 1];
-    const previousText = previous && previous.text ? joinSubtitleText(previous.text, item.text) : "";
-    const nextText = next && next.text ? joinSubtitleText(item.text, next.text) : "";
-
-    if (previousText && !endsSentence(previous.text) && canUseContext(previousText)) {
-      item.text = previousText;
-    } else if (nextText && !endsSentence(item.text) && canUseContext(nextText)) {
-      item.text = nextText;
-    }
-  }
-}
-
 const graphemes = typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
   ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 
@@ -639,6 +570,7 @@ function captionLayout(input, options) {
   let nextId = 1;
   let maxRows = 0;
   const customSize = options.targetSize !== 100 || (!options.showOnly && options.sourceSize !== 100);
+  const manualWrap = options.targetLimit || (!options.showOnly && options.sourceLimit);
   if (customSize) {
     input.replace(/<pen\b([^>]*)>/g, function (_, attrs) {
       const values = parseAttrs(attrs);
@@ -669,15 +601,15 @@ function captionLayout(input, options) {
       else lines.unshift(source);
     }
     const text = lines.map(function (line) { return line.text; }).join("\n");
-    maxRows = Math.max(maxRows, text.split("\n").length);
+    if (manualWrap) maxRows = Math.max(maxRows, text.split("\n").length);
+    if (!customSize) return span(text, 100);
     const baseId = parseAttrs(item.attrs).p || "0";
-    if (!customSize) return span(text, 100, baseId);
     return lines.map(function (line, i) {
       return span((i ? "\n" : "") + line.text, line.size, baseId);
     }).join("");
   }
   function apply(xml) {
-    if (maxRows > 2 && (options.targetLimit || (!options.showOnly && options.sourceLimit))) {
+    if (maxRows > 2) {
       xml = xml.replace(/(<wp\b[^>]*\brc=")(\d+)(")/g, function (_, prefix, rows, suffix) {
         return prefix + Math.max(Number(rows), Math.min(15, maxRows)) + suffix;
       });
@@ -891,17 +823,18 @@ function splitMarkedTextForGet(text) {
   const parts = [];
   const lines = String(text || "").split("\n");
   let current = "";
+  let encodedLength = 0;
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    const next = current ? current + "\n" + line : line;
-
-    if (current && encodeURIComponent(next).length > MAX_TRANSLATE_GET_LENGTH) {
+    const lineLength = encodeURIComponent(line).length;
+    if (current && encodedLength + 3 + lineLength > MAX_TRANSLATE_GET_LENGTH) {
       parts.push(current);
-      current = line;
-    } else {
-      current = next;
+      current = "";
+      encodedLength = 0;
     }
+    encodedLength += (current ? 3 : 0) + lineLength;
+    current = current ? current + "\n" + line : line;
 
     if (parts.length >= MAX_GET_FALLBACK_PARTS) {
       break;
@@ -990,11 +923,26 @@ function translateMarkedTextByGetFallback(text, sourceLang, targetLang, callback
 }
 
 // The keyed APIs accept arrays of cues. Match results locally so translation never changes timestamps.
+function chineseScript(tag) {
+  const parts = tag.split("-");
+  if (parts.includes("hans")) return "Hans";
+  if (parts.includes("hant")) return "Hant";
+  if (parts.some(part => ["tw", "hk", "mo"].includes(part))) return "Hant";
+  if (parts.some(part => ["cn", "sg", "my"].includes(part))) return "Hans";
+  return "";
+}
+
+function comparableLanguage(value) {
+  const tag = value.toLowerCase().replace(/_/g, "-");
+  const base = tag.split("-")[0];
+  return base === "zh" ? "zh" + chineseScript(tag) : base;
+}
+
 function serviceLanguage(provider, value, target) {
   const lang = String(value || "auto").replace(/_/g, "-").toLowerCase();
   const base = lang.split("-")[0];
-  const traditional = /^zh-(tw|hk|mo|hant)(-|$)/.test(lang);
   if (base === "zh") {
+    const traditional = chineseScript(lang) === "Hant";
     if (provider === "deepl") return target ? (traditional ? "ZH-HANT" : "ZH-HANS") : "ZH";
     if (provider === "youdao") return traditional ? "zh-CHT" : "zh-CHS";
     return traditional ? "zh-Hant" : "zh-Hans";
@@ -1269,10 +1217,12 @@ function translateText(text, sourceLang, targetLang, callback) {
   });
 }
 
+function markedLine(item) {
+  return "@@YT" + item.index + "@@ " + item.text;
+}
+
 function makeMarkedText(chunk) {
-  return chunk.map(function (item) {
-    return "@@YT" + item.index + "@@ " + item.text;
-  }).join("\n");
+  return chunk.map(markedLine).join("\n");
 }
 
 function googleTranslations(translatedText, chunk) {
@@ -1298,7 +1248,7 @@ function googleTranslations(translatedText, chunk) {
 function buildChunks(items, maxTranslateBodyLength, eligible) {
   const chunks = [];
   let current = [];
-  let currentText = "";
+  let encodedLength = 0;
   const textLimit = options.provider === "youdao" ? 5000 : maxTranslateBodyLength || MAX_TRANSLATE_BODY_LENGTH;
 
   for (let index = 0; index < items.length; index += 1) {
@@ -1310,22 +1260,15 @@ function buildChunks(items, maxTranslateBodyLength, eligible) {
       index: index,
       text: items[index].text
     };
-    const nextText = currentText
-      ? currentText + "\n" + makeMarkedText([nextItem])
-      : makeMarkedText([nextItem]);
-
-    if (
-      current.length > 0 &&
-      (current.length >= 32 || encodeURIComponent(nextText).length > textLimit)
-    ) {
+    const lineLength = encodeURIComponent(markedLine(nextItem)).length;
+    // An encoded newline is %0A. Preserve the existing single oversized cue behavior.
+    if (current.length && (current.length >= 32 || encodedLength + 3 + lineLength > textLimit)) {
       chunks.push(current);
-      current = [nextItem];
-      currentText = makeMarkedText([nextItem]);
-    } else {
-      current.push(nextItem);
-      currentText = nextText;
+      current = [];
+      encodedLength = 0;
     }
-
+    encodedLength += (current.length ? 3 : 0) + lineLength;
+    current.push(nextItem);
   }
 
   if (current.length > 0) {
@@ -1504,8 +1447,7 @@ if (!meta) {
 } else if (
   meta.sourceLang &&
   meta.targetLang &&
-  meta.sourceLang.split(/[-_]/)[0].toLowerCase() ===
-    meta.targetLang.split(/[-_]/)[0].toLowerCase()
+  comparableLanguage(meta.sourceLang) === comparableLanguage(meta.targetLang)
 ) {
   console.log("YouTube timedtext skipped same language: " + meta.sourceLang);
   consumeMeta(metaState);
@@ -1557,7 +1499,6 @@ if (!meta) {
   }
 
   if (useAsrLayout) {
-    addShortCueContext(items);
     clampOverlappingDurations(items);
   }
 
@@ -1773,7 +1714,11 @@ if (!meta) {
     unconfirmedCues.length = 0;
     unconfirmedBatches = 0;
     cache = getTranslationCache(key);
-    if (!cache.flights) importPrevious();
+    if (!cache.flights) {
+      // URL-only legacy ASR caches may contain translations of concatenated neighbours.
+      if (useAsrLayout && !(isAiTranslation && video)) cache.flights = {};
+      else importPrevious();
+    }
     batchMs = cache.batchMs || 3000;
     syncItems();
     // Only the current owner mutates the cache. Other player requests follow its progress.
