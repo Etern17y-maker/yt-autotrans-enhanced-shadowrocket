@@ -10,17 +10,11 @@ const AI_CUE_IDS = [
 ];
 
 const REQUEST_TIMEOUT = 4;
-const RESPONSE_DEADLINE_MS = 7500;
-const LONG_TRACK_DEADLINE_MS = 7000;
 const MAX_TRANSLATE_GET_LENGTH = 5000;
 const MAX_TRANSLATE_BODY_LENGTH = 12000;
 const MAX_LONG_TRACK_TRANSLATE_BODY_LENGTH = 16000;
-const MAX_CHUNKS_PER_RESPONSE = 24;
-const MAX_PARALLEL_REQUESTS = 4;
 const MAX_GET_FALLBACK_PARTS = 8;
 const MAX_GET_FALLBACK_PARALLEL_REQUESTS = 2;
-const MAX_SELF_RELOADS = 3;
-const RELOAD_TTL_MS = 60 * 1000;
 const LONG_TRACK_BODY_LENGTH = 240000;
 const LONG_TRACK_ITEM_COUNT = 900;
 const MAX_SEGMENT_WIDTH = 92;
@@ -34,7 +28,6 @@ const SHORT_DURATION_MS = 1200;
 const CACHE_VERSION = 20;
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const NO_META_TEXT = "[YT AutoTrans] skipped=no-meta\n响应脚本已命中，但没有找到 tlang 元数据。\n请检查本次请求前是否有 youtube-timedtext-request 302。";
-const TRANSLATE_FAILED_TEXT = "[YT AutoTrans] translate failed\n已拿到 tlang 元数据，但 POST 和 fallback GET 没有拿到有效译文。\n请检查 translate.googleapis.com 请求是否 timeout / 429 / blocked。";
 
 const httpResponse = typeof $response === "undefined" ? {} : $response;
 let body = httpResponse.body || "";
@@ -79,10 +72,6 @@ function metaKey(cleanUrl) {
 
 function cacheKey(cleanUrl, targetLang) {
   return "yt_tt_cache_" + hashString(cleanUrl + "|" + targetLang);
-}
-
-function reloadKey(cleanUrl, targetLang) {
-  return "yt_tt_reload_" + hashString(cleanUrl + "|" + targetLang);
 }
 
 function canonicalTimedtextUrl(urlString) {
@@ -174,7 +163,6 @@ function parseArguments() {
   options.position = reverse ? "Reverse" : "Forward";
   const noMeta = ["no-meta", "nometa"].includes(debug);
   options.debugNoMeta = noMeta || ["all", "on", "true", "1"].includes(debug);
-  options.debugTranslateFailure = !noMeta && !["off", "false", "0"].includes(debug);
 
   function integer(name, min, max, fallback) {
     const raw = String(argument[name] == null ? "" : argument[name]).trim();
@@ -261,23 +249,6 @@ function getTranslationCache(key) {
 
   cache.expiresAt = Date.now() + CACHE_TTL_MS;
   return cache;
-}
-
-function getReloadCount(key) {
-  const state = readJson(key);
-
-  if (!state || !state.expiresAt || Date.now() > state.expiresAt) {
-    return 0;
-  }
-
-  return Number(state.count || 0);
-}
-
-function setReloadCount(key, count) {
-  writeJson(key, {
-    count: count,
-    expiresAt: Date.now() + RELOAD_TTL_MS
-  });
 }
 
 function decodeXml(text) {
@@ -764,6 +735,7 @@ function notifyApiResult(ok, reason) {
         "Google missing cues": words("部分字幕缺少可用译文或编号", "部分字幕缺少可用譯文或編號", "Some captions were missing a translation or a matching ID"),
         "AI response shape": words("回复缺少字幕列表", "回覆缺少字幕清單", "No caption list in the reply"),
         "AI cue IDs": words("字幕编号重复或无法对应原句", "字幕編號重複或無法對應原句", "Duplicate or unrecognized caption IDs"),
+        "missing cues": words("服务商未返回所有字幕的译文", "服務商未傳回所有字幕的譯文", "The provider did not return every caption"),
         "AI missing cues": words("本批缺少部分字幕或译文为空", "此批缺少部分字幕或譯文為空", "Some captions were missing or empty"),
         "AI output truncated": words("模型输出被长度限制截断", "模型輸出因長度限制而截斷", "Model output reached its length limit"),
         "AI output filtered": words("服务商过滤了模型输出", "服務商過濾了模型輸出", "Provider filtered the model output"),
@@ -814,25 +786,12 @@ function isChunkedResponse() {
 }
 
 function makePlan(items, input) {
-  const longTrack =
-    String(input || "").length >= LONG_TRACK_BODY_LENGTH ||
-    items.length >= LONG_TRACK_ITEM_COUNT ||
-    isChunkedResponse();
-
-  if (options.provider === "ai") {
-    // Keep this response open across batches. Leave headroom under the module's 600s timeout.
-    return { longTrack, deadlineMs: 590000, maxChunks: Infinity,
-      maxParallelRequests: 3, maxTranslateBodyLength: 6500, allowSelfReload: false };
-  }
-
-  return {
-    longTrack,
-    deadlineMs: longTrack ? LONG_TRACK_DEADLINE_MS : RESPONSE_DEADLINE_MS,
-    maxChunks: MAX_CHUNKS_PER_RESPONSE,
-    maxParallelRequests: MAX_PARALLEL_REQUESTS,
-    maxTranslateBodyLength: longTrack ? MAX_LONG_TRACK_TRANSLATE_BODY_LENGTH : MAX_TRANSLATE_BODY_LENGTH,
-    allowSelfReload: !longTrack
-  };
+  const longTrack = String(input || "").length >= LONG_TRACK_BODY_LENGTH ||
+    items.length >= LONG_TRACK_ITEM_COUNT || isChunkedResponse();
+  const maxTranslateBodyLength = options.provider === "ai" ? 6500 :
+    (longTrack ? MAX_LONG_TRACK_TRANSLATE_BODY_LENGTH : MAX_TRANSLATE_BODY_LENGTH);
+  // Leave time to finish the response before the module's 600s timeout.
+  return { longTrack, deadlineMs: 590000, maxTranslateBodyLength };
 }
 
 function parseGoogleTranslate(data) {
@@ -873,52 +832,6 @@ function translateStatsHeader() {
   }
 
   return parts.length ? ";" + parts.join(";") : "";
-}
-
-function hasTranslateRedirectBlock() {
-  return (
-    translateStats.getSorry > 0 ||
-    translateStats.getRedirect > 0
-  );
-}
-
-function translateFailureText(status) {
-  if (options.provider !== "google") {
-    return "[YT AutoTrans] " + options.provider + " · " + (serviceFailure || status);
-  }
-  if (translateStats.getSorry > 0 || translateStats.postSorry > 0) {
-    return "[YT AutoTrans] Google Sorry / 风控\ntranslate.googleapis.com 被重定向到 Google Sorry 页面。\n请更换更干净的节点，或稍后重试。";
-  }
-
-  if (translateStats.getRedirect > 0 || translateStats.postRedirect > 0) {
-    return "[YT AutoTrans] Google 翻译重定向\ntranslate.googleapis.com 返回 3xx，不是翻译 JSON。\n请检查节点、Google 风控或代理规则。";
-  }
-
-  if (String(status || "").indexOf("timeout") !== -1) {
-    return "[YT AutoTrans] 翻译超时\n已拿到 YouTube 字幕，但翻译请求在预算内没有完成。\n请检查节点速度或稍后重试。";
-  }
-
-  if (translateStats.getError > 0 || translateStats.postError > 0) {
-    return "[YT AutoTrans] 翻译请求错误\nPOST/GET 翻译请求发生网络错误。\n请检查 translate.googleapis.com 连接。";
-  }
-
-  if (translateStats.getHttp > 0 || translateStats.postHttp > 0) {
-    return "[YT AutoTrans] 翻译 HTTP 错误\nGoogle 翻译接口返回 HTTP 错误状态。\n请检查是否被限流或阻断。";
-  }
-
-  if (translateStats.getParse > 0 || translateStats.postParse > 0) {
-    return "[YT AutoTrans] 翻译响应解析失败\nGoogle 有响应，但不是脚本预期的 JSON 格式。\n请查看 Surge 中 translate.googleapis.com 响应体。";
-  }
-
-  if (translateStats.markerMiss > 0) {
-    return "[YT AutoTrans] 翻译标记丢失\nGoogle 有返回，但字幕编号标记没有匹配回来。\n可能是批量文本被翻译器改写。";
-  }
-
-  if (translateStats.getEmpty > 0 || translateStats.postEmpty > 0) {
-    return "[YT AutoTrans] 翻译结果为空\nGoogle 有响应，但脚本没有拿到可用译文。\n请检查响应内容是否为空或被替换。";
-  }
-
-  return TRANSLATE_FAILED_TEXT;
 }
 
 function handleTranslateResponse(method, error, response, data, callback) {
@@ -1277,7 +1190,7 @@ function serviceTranslations(data, texts, provider) {
   }
   const rows = provider === "deepl" ? data.translations : data;
   if (!Array.isArray(rows) || rows.length !== texts.length) return [];
-  return rows.map(row => provider === "deepl" ? row.text : row.translations[0].text);
+  return rows.map(row => row && (provider === "deepl" ? row.text : row.translations && row.translations[0] && row.translations[0].text));
 }
 
 function translateServiceChunk(chunk, source, target, callback) {
@@ -1287,8 +1200,7 @@ function translateServiceChunk(chunk, source, target, callback) {
   function fail(reason) {
     if (options.provider === "ai") console.log(label + " failed=" + reason + " ms=" + (Date.now() - started));
     serviceFailure = reason;
-    notifyApiResult(false, reason);
-    callback(null);
+    callback(null, reason);
   }
   let request;
   try {
@@ -1324,7 +1236,6 @@ function translateServiceChunk(chunk, source, target, callback) {
     } catch (error) {
       return fail("invalid response");
     }
-    if (!translations.some(t => typeof t === "string" && t.trim())) return fail("empty response");
     callback(translations);
   });
 }
@@ -1351,34 +1262,31 @@ function makeMarkedText(chunk) {
   }).join("\n");
 }
 
-function applyMarkedTranslations(translatedText, chunk, items, cache) {
-  const pending = new Set(chunk.map(item => item.index));
-  let match;
-  let count = 0;
-
+function googleTranslations(translatedText, chunk) {
+  const positions = new Map(chunk.map((item, i) => [item.index, i]));
+  const values = new Array(chunk.length);
+  const conflicts = new Set();
   markerRegex.lastIndex = 0;
-
+  let match;
   while ((match = markerRegex.exec(translatedText)) !== null) {
-    const index = Number(match[1]);
-    const text = cleanSpeakerMarkers(String(match[2] || "").trim());
-
-    if (text && pending.delete(index)) {
-      items[index].translated = text;
-      cache.items[String(index)] = text;
-      count += 1;
+    const pos = positions.get(Number(match[1]));
+    const value = cleanSpeakerMarkers(match[2].trim());
+    if (pos === undefined || !value || conflicts.has(pos)) continue;
+    if (values[pos] && values[pos] !== value) {
+      conflicts.add(pos);
+      delete values[pos];
+    } else {
+      values[pos] = value;
     }
   }
-
-  return count;
+  return values;
 }
 
-function buildChunks(items, maxChunks, maxTranslateBodyLength, eligible) {
+function buildChunks(items, maxTranslateBodyLength, eligible) {
   const chunks = [];
   let current = [];
   let currentText = "";
-  const limit = maxChunks || MAX_CHUNKS_PER_RESPONSE;
   const textLimit = options.provider === "youdao" ? 5000 : maxTranslateBodyLength || MAX_TRANSLATE_BODY_LENGTH;
-  const entryLimit = options.provider === "ai" ? AI_CUE_IDS.length : options.provider === "deepl" ? 50 : options.provider === "microsoft" ? 1000 : Infinity;
 
   for (let index = 0; index < items.length; index += 1) {
     if (!items[index].text || items[index].translated || (eligible && !eligible(index))) {
@@ -1395,7 +1303,7 @@ function buildChunks(items, maxChunks, maxTranslateBodyLength, eligible) {
 
     if (
       current.length > 0 &&
-      (current.length >= entryLimit || encodeURIComponent(nextText).length > textLimit)
+      (current.length >= 32 || encodeURIComponent(nextText).length > textLimit)
     ) {
       chunks.push(current);
       current = [nextItem];
@@ -1405,32 +1313,20 @@ function buildChunks(items, maxChunks, maxTranslateBodyLength, eligible) {
       currentText = nextText;
     }
 
-    if (chunks.length >= limit) {
-      break;
-    }
   }
 
-  if (current.length > 0 && chunks.length < limit) {
+  if (current.length > 0) {
     chunks.push(current);
   }
 
   return chunks;
 }
 
-function markDiagnosticTrack(items, text) {
-  for (const item of items) {
-    if (item.text) {
-      item.translated = text;
-      item.diagnostic = true;
-    }
-  }
-}
-
 function countUntranslatedItems(items) {
   let count = 0;
 
   for (let index = 0; index < items.length; index += 1) {
-    if (items[index].text && (!items[index].translated || items[index].diagnostic)) {
+    if (items[index].text && !items[index].translated) {
       count += 1;
     }
   }
@@ -1442,45 +1338,12 @@ function countCachedItems(items) {
   let count = 0;
 
   for (let index = 0; index < items.length; index += 1) {
-    if (items[index].text && items[index].translated && !items[index].diagnostic) {
+    if (items[index].text && items[index].translated) {
       count += 1;
     }
   }
 
   return count;
-}
-
-function shouldSelfReload(items, translatedCount, reloadStateKey, allowSelfReload) {
-  return (
-    allowSelfReload !== false &&
-    translatedCount > 0 &&
-    countUntranslatedItems(items) > 0 &&
-    getReloadCount(reloadStateKey) < MAX_SELF_RELOADS
-  );
-}
-
-function selfReload(cache, cacheStateKey, reloadStateKey) {
-  const count = getReloadCount(reloadStateKey);
-
-  writeJson(cacheStateKey, cache);
-  setReloadCount(reloadStateKey, count + 1);
-
-  console.log("YouTube timedtext self reload: " + (count + 1) + "/" + MAX_SELF_RELOADS);
-
-  $done({
-    response: {
-      status: 302,
-      headers: {
-        Location: canonicalTimedtextUrl($request.url),
-        "Cache-Control": "no-store, no-cache, must-revalidate",
-        Pragma: "no-cache",
-        Expires: "0",
-        "Content-Type": "text/plain; charset=UTF-8",
-        "X-YT-AutoTrans": "self-reload"
-      },
-      body: ""
-    }
-  });
 }
 
 function renderTrack(body, items, options, useAsrLayout) {
@@ -1494,9 +1357,7 @@ function renderTrack(body, items, options, useAsrLayout) {
       continue;
     }
 
-    const content = item.diagnostic
-      ? '<s ac="0">' + encodeSubtitleText(item.translated) + "</s>"
-      : layout.format(item);
+    const content = layout.format(item);
     const xml = "<p" + item.attrs + ">" + content + "</p>";
 
     if (!replacements[item.paragraphIndex]) {
@@ -1519,20 +1380,12 @@ function renderTrack(body, items, options, useAsrLayout) {
   return layout.apply(body);
 }
 
-function finish(items, translatedCount, cache, key, reloadStateKey, options, useAsrLayout, status, stats) {
-  if (shouldSelfReload(items, translatedCount, reloadStateKey, !stats || stats.allowSelfReload !== false)) {
-    selfReload(cache, key, reloadStateKey);
-    return;
-  }
-
-  setReloadCount(reloadStateKey, 0);
-
+function finish(items, translatedCount, options, useAsrLayout, status, stats) {
   const missing = countUntranslatedItems(items);
-  const withholdTrack = isAiTranslation && (missing > 0 || items.length === 0);
+  const withholdTrack = missing > 0 || items.length === 0;
   body = withholdTrack ? '<timedtext format="3"><body></body></timedtext>'
     : renderTrack(body, items, options, useAsrLayout);
 
-  if (!isAiTranslation) writeJson(key, cache);
   if (stats && stats.metaState) {
     consumeMeta(stats.metaState);
   }
@@ -1702,7 +1555,6 @@ if (!meta) {
       options.aiModel, sha256(JSON.stringify(items.map(item => item.text)))]);
   }
   const key = cacheKey(trackIdentity, meta.targetLang);
-  const reloadStateKey = reloadKey(trackIdentity, meta.targetLang);
   const cache = getTranslationCache(key);
   // Earlier generic AI configurations cached by signed URL. Reuse their
   // translations on an exact URL match when moving to the shared track key.
@@ -1719,9 +1571,9 @@ if (!meta) {
   }
 
   function returnTrack(translated = 0, requested = 0, failed = 0, status = "") {
-    finish(items, translated, cache, key, reloadStateKey, options, useAsrLayout, status,
+    finish(items, translated, options, useAsrLayout, status,
       { requested, failed, longTrack: plan.longTrack, deadlineMs: plan.deadlineMs,
-        allowSelfReload: plan.allowSelfReload, metaState });
+        metaState });
   }
 
   if (items.length === 0) {
@@ -1729,23 +1581,22 @@ if (!meta) {
   } else {
     // Missing IDs enter the repair queue. Reserve the only retry before sending
     // it so a player reload after cancellation cannot charge for it again.
-    const cueRetries = isAiTranslation ? (cache.cueRetries || (cache.cueRetries = {})) : null;
-    const chunks = buildChunks(items, plan.maxChunks, plan.maxTranslateBodyLength,
-      cueRetries && (index => !cueRetries[index]));
-    const repairs = cueRetries && Object.values(cueRetries).includes(1)
-      ? buildChunks(items, plan.maxChunks, plan.maxTranslateBodyLength, index => cueRetries[index] === 1) : [];
+    const cueRetries = cache.cueRetries || (cache.cueRetries = {});
+    const chunks = buildChunks(items, plan.maxTranslateBodyLength,
+      index => !cueRetries[index]);
+    const repairs = Object.values(cueRetries).includes(1)
+      ? buildChunks(items, plan.maxTranslateBodyLength, index => cueRetries[index] === 1) : [];
     let stopDispatch = false;
     let repairActive = false;
     let completedCount = 0;
     let translatedCount = 0;
     let failedCount = 0;
-    let googleFailure = "";
+    const missingReason = isAiTranslation ? "AI missing cues" : (options.provider === "google" ? "Google missing cues" : "missing cues");
     const startedAt = Date.now();
-    let dispatched = 0;
     let activeCount = 0;
     let finished = false;
     const pendingKey = key + "_pending";
-    const pendingUntil = isAiTranslation ? Number($persistentStore.read(pendingKey)) || 0 : 0;
+    const pendingUntil = Number($persistentStore.read(pendingKey)) || 0;
 
     function complete(status) {
       if (finished) {
@@ -1753,32 +1604,10 @@ if (!meta) {
       }
 
       finished = true;
-      if (options.provider !== "google" && translatedCount > 0 && !failedCount && !serviceFailure &&
-          (!isAiTranslation || countUntranslatedItems(items) === 0) && !status) notifyApiResult(true);
-      if (options.provider === "google") {
-        const reason = googleFailure || (status === "translate timeout" ? status : "");
-        if (reason && !shouldSelfReload(items, translatedCount, reloadStateKey, plan.allowSelfReload)) notifyApiResult(false, reason);
-      } else if (status === "translate timeout" && !serviceFailure) {
-        notifyApiResult(false, status);
-      }
-      if (isAiTranslation) {
-        console.log("[YT AutoTrans AI] return ready=" + countCachedItems(items) + "/" + items.length +
-          " pending=" + activeCount + " ms=" + (Date.now() - startedAt));
-        if (activeCount === 0 && pendingUntil <= startedAt) clearStoreKey(pendingKey);
-      }
-      if (!isAiTranslation && translatedCount === 0 && status && !(options.provider === "google" && countCachedItems(items))) {
-        if (options.debugTranslateFailure) {
-          markDiagnosticTrack(items, translateFailureText(status));
-          status = status + ";diagnostic=all-cues";
-        } else {
-          status = status + ";fast-return";
-        }
-      }
-
-      if (isAiTranslation && !status && !serviceFailure && countUntranslatedItems(items)) {
-        status = "AI missing cues";
-        notifyApiResult(false, status);
-      }
+      if (!status && countUntranslatedItems(items)) status = serviceFailure || missingReason;
+      if (status && status !== "recent request pending") notifyApiResult(false, serviceFailure || status);
+      if (!status && translatedCount && options.provider !== "google") notifyApiResult(true);
+      if (activeCount === 0 && pendingUntil <= startedAt) clearStoreKey(pendingKey);
       returnTrack(translatedCount, completedCount, failedCount, status);
     }
 
@@ -1788,69 +1617,59 @@ if (!meta) {
       }
 
       if (Array.isArray(translatedText)) {
-        translatedText.forEach(function (value, i) {
-          if (typeof value !== "string" || !value.trim()) return;
-          const index = chunk[i].index;
-          items[index].translated = cleanSpeakerMarkers(value.trim());
-          cache.items[String(index)] = items[index].translated;
-          if (cueRetries) delete cueRetries[index];
+        const missing = [];
+        chunk.forEach((cue, pos) => {
+          const value = translatedText[pos];
+          const text = typeof value === "string" && cleanSpeakerMarkers(value.trim());
+          if (!text) {
+            missing.push(cue);
+            return;
+          }
+          items[cue.index].translated = text;
+          cache.items[String(cue.index)] = text;
+          delete cueRetries[cue.index];
           translatedCount++;
         });
-        if (isAiTranslation) {
-          if (reason) {
-            if (!isRepair) {
-              const missing = chunk.filter(item => !items[item.index].translated);
-              for (const item of missing) cueRetries[item.index] = 1;
-              if (missing.length) repairs.push(missing);
-            } else {
-              failedCount++;
-              serviceFailure = reason;
-              notifyApiResult(false, reason);
-            }
+        if (missing.length) {
+          if (options.provider === "google") translateStats.markerMiss++;
+          if (isRepair) {
+            failedCount++;
+            serviceFailure = reason || missingReason;
+          } else {
+            for (const cue of missing) cueRetries[cue.index] = 1;
+            repairs.push(missing);
           }
-          writeJson(key, cache);
         }
-      } else if (options.provider === "google") {
-        const applied = applyMarkedTranslations(translatedText || "", chunk, items, cache);
-        translatedCount += applied;
-        if (applied < chunk.length) {
-          failedCount++;
-          if (translatedText) translateStats.markerMiss++;
-          if (!googleFailure) googleFailure = reason || (translatedText ? "Google missing cues" : "empty response");
-        }
+        writeJson(key, cache);
       } else {
-        failedCount += 1;
-        if (isAiTranslation) stopDispatch = true;
+        failedCount++;
+        stopDispatch = true;
+        serviceFailure = reason || serviceFailure || "empty response";
       }
 
-      completedCount += 1;
-
+      completedCount++;
       if (stopDispatch) {
-        // Let any already-running paid request finish, without starting another.
-        if (activeCount === 0) complete("translate failed");
-      } else if (translatedCount === 0 && hasTranslateRedirectBlock()) {
-        complete("translate redirect");
-      } else if (!activeCount && ((!chunks.length && !repairs.length) || dispatched >= plan.maxChunks)) {
-        complete(translatedCount === 0 && failedCount > 0 ? "translate failed" : "");
+        if (!activeCount) complete("translate failed");
+      } else if (!activeCount && !chunks.length && !repairs.length) {
+        complete("");
       } else {
         startNextChunks();
       }
     }
 
     function startNextChunks() {
-      while (!finished && !stopDispatch && dispatched < plan.maxChunks && Date.now() - startedAt < plan.deadlineMs) {
-        // AI reserves one independent slot for repairs; fresh batches cannot borrow it.
+      while (!finished && !stopDispatch && Date.now() - startedAt < plan.deadlineMs) {
+        // Reserve one independent slot for repairs.
         const isRepair = repairs.length > 0 && !repairActive;
         const activeFresh = activeCount - Number(repairActive);
-        if (!isRepair && (!chunks.length || activeFresh >= plan.maxParallelRequests)) break;
+        if (!isRepair && (!chunks.length || activeFresh >= 3)) break;
         const chunk = isRepair ? repairs.shift() : chunks.shift();
         if (isRepair) {
           repairActive = true;
           for (const item of chunk) cueRetries[item.index] = 2;
           writeJson(key, cache);
         }
-        if (isAiTranslation) $persistentStore.write(String(Date.now() + 30000), pendingKey);
-        dispatched++;
+        $persistentStore.write(String(Date.now() + 30000), pendingKey);
         activeCount += 1;
 
         function received(result, reason) {
@@ -1859,7 +1678,9 @@ if (!meta) {
           completeOne(result, chunk, reason, isRepair);
         }
         if (options.provider === "google") {
-          translateText(makeMarkedText(chunk), meta.sourceLang || "auto", meta.targetLang, received);
+          translateText(makeMarkedText(chunk), meta.sourceLang || "auto", meta.targetLang, (text, reason) => {
+            received(text ? googleTranslations(text, chunk) : null, reason);
+          });
         } else {
           translateServiceChunk(chunk, meta.sourceLang || "auto", meta.targetLang, received);
         }
@@ -1867,10 +1688,10 @@ if (!meta) {
     }
 
     if (!chunks.length && !repairs.length) {
-      const incomplete = isAiTranslation && countUntranslatedItems(items) > 0;
-      if (incomplete && pendingUntil <= startedAt) notifyApiResult(false, "AI missing cues");
-      returnTrack(0, 0, 0, incomplete ? "AI missing cues" : "");
-    } else if (isAiTranslation && pendingUntil > startedAt) {
+      const incomplete = countUntranslatedItems(items) > 0;
+      if (incomplete && pendingUntil <= startedAt) notifyApiResult(false, missingReason);
+      returnTrack(0, 0, 0, incomplete ? missingReason : "");
+    } else if (pendingUntil > startedAt) {
       complete("recent request pending");
     } else {
       // If the host cancels the script, a player retry must not immediately
