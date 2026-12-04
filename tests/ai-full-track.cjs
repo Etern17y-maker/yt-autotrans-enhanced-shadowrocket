@@ -34,7 +34,7 @@ function providerReply(provider, rows, translate) {
 
 let redirectTime = 1000000;
 function play(count, provider, { drop, stall, store = new Map(), bilingual = false, batchDelay = 1400, repairDelay = 1200,
-  alterRows, writeCache, asr = false } = {}) {
+  alterRows, writeCache, asr = false, httpStatus } = {}) {
   const calls = [], notices = [], logs = [], timers = [], seen = new Set();
   const active = { fresh: 0, repair: 0 }, peak = { fresh: 0, repair: 0, total: 0 };
   const createdAt = ++redirectTime;
@@ -79,6 +79,7 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
       if (stall && stall(rows)) return;
       schedule(() => {
         active[slot]--;
+        if (httpStatus) { cb(null, {status: httpStatus}, ""); return; }
         const reply = providerReply(provider, rows, row => drop && drop(row.text, repair) ? "" : "译" + row.text.slice(4));
         if (alterRows && provider === "4" && !repair) {
           const message = reply.choices[0].message;
@@ -115,19 +116,27 @@ for (const provider of ["0", "1", "2", "3", "4"]) {
 }
 console.log("PASS: long automatic captions on all providers and resume from a snapshot without retry counters");
 
+const longTrack = play(6400, "4", {batchDelay: 1000});
+assert.equal(longTrack.peak.fresh, 32);
+assert(longTrack.peak.repair <= 1);
+const limited = play(1994, "4", {httpStatus: 429});
+const retried = play(1994, "4", {store: limited.store, batchDelay: 150});
+assert(retried.peak.fresh > 0 && retried.peak.fresh <= limited.peak.fresh / 2);
+assert.match(retried.output.headers["X-YT-AutoTrans"], /;missing=0;/);
+
 // More than 24 fresh batches, including one cue that requires repair.
 for (const provider of ["0", "1", "2", "3", "4"]) {
   const complete = play(1025, provider, {drop: (text, repair) => text === "Cue 5" && !repair});
   assert.equal(complete.calls.filter(c => !c.repair).length, 33);
   assert.deepEqual(complete.calls.filter(c => c.repair).flatMap(c => c.rows.map(r => r.text)), ["Cue 5"]);
-  assert.equal(complete.peak.fresh, 16);
-  assert(complete.peak.total <= 17);
+  assert(complete.peak.fresh >= 16 && complete.peak.fresh <= 32);
+  assert(complete.peak.total <= 33);
   assert.equal(complete.peak.repair, 1);
   assert.deepEqual([...complete.output.body.matchAll(/译(\d+)/g)].map(m => Number(m[1])), Array.from({length: 1025}, (_, i) => i));
   assert(!complete.output.body.includes("Cue "));
   const fast = play(859, provider, {batchDelay: 2400});
   assert(fast.elapsed <= 7500 && fast.output.body.includes("译858"));
-  assert(fast.peak.fresh > 4 && fast.peak.fresh <= 16);
+  assert(fast.peak.fresh > 4 && fast.peak.fresh <= 32);
   assert.equal(play(20, provider).peak.fresh, 1);
   const warm = play(1025, provider, {store: complete.store, bilingual: true});
   assert.equal(warm.calls.length, 0);
@@ -185,7 +194,7 @@ function interruptedPlayback(provider, twice = false, overlap = false, hardDeadl
         }
         calls.push(call);
         const live = calls.filter(c => c.player.alive && !c.done);
-        assert(live.filter(c => c.rows.length > 1).length <= 16);
+        assert(live.filter(c => c.rows.length > 1).length <= 32);
         assert(live.filter(c => c.rows.length === 1).length <= 1);
         peak = Math.max(peak, live.length);
         // A repair and fresh batches are in flight when the original player request closes.
@@ -223,7 +232,7 @@ function interruptedPlayback(provider, twice = false, overlap = false, hardDeadl
     now = event.at;
     event.fn();
   }
-  assert(peak <= 17);
+  assert(peak <= 33);
   if (twice) {
     assert.equal(calls.length, 2, "at most one replay after an unknown result");
     assert.equal(results.length, 1);

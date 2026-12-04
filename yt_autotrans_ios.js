@@ -1548,7 +1548,11 @@ guarded(function runResponse() {
     const missingReason = isAiTranslation ? "AI missing cues" : (options.provider === "google" ? "Google missing cues" : "missing cues");
     let cache, chunks, repairs, orphaned;
     let generation = 0;
-    const maxFresh = 16;
+    const pressureKey = "yt_tt_pressure_" + apiFingerprint();
+    const pressure = readJson(pressureKey);
+    let growthAfter = pressure && pressure.until > Date.now() ? pressure.until : 0;
+    let maxFresh = growthAfter ? Math.max(1, Math.min(32, Number(pressure.limit) || 4)) : 16;
+    let sawRateLimit = false;
     let batchMs = 3000;
     let unconfirmedBatches = 0;
     const unconfirmedCues = [];
@@ -1652,9 +1656,19 @@ guarded(function runResponse() {
       const received = guarded(function (values, reason) {
         if (finished || dispatchGeneration !== generation || !ownsTrack()) return;
         if (Date.now() >= stopAt) { deadline(); return; }
+        const runningFresh = active - activeRepairs;
         active--;
         if (!repair && Array.isArray(values)) {
-          batchMs = 0.7 * batchMs + 0.3 * Math.max(100, Date.now() - flight.at);
+          const latency = Math.max(100, Date.now() - flight.at);
+          if (Date.now() >= growthAfter) {
+            if (latency > 3000 && latency > batchMs * 1.4) {
+              maxFresh = Math.max(4, Math.floor(maxFresh / 2));
+              growthAfter = Date.now() + latency;
+            } else if (latency <= batchMs * 1.25 && values.some(Boolean)) {
+              maxFresh = Math.min(32, maxFresh + 1);
+            }
+          }
+          batchMs = 0.7 * batchMs + 0.3 * latency;
           cache.batchMs = batchMs;
         }
         if (repair) {
@@ -1668,6 +1682,12 @@ guarded(function runResponse() {
         delete cache.flights[id];
         if (!Array.isArray(values)) {
           failure = reason || serviceFailure || "empty response";
+          if (failure === "HTTP 429" && !sawRateLimit) {
+            sawRateLimit = true;
+            maxFresh = Math.max(1, Math.floor(Math.min(maxFresh, runningFresh || 1) / 2));
+            growthAfter = Date.now() + 60000;
+            writeJson(pressureKey, {limit: maxFresh, until: growthAfter});
+          }
           notifyApiResult(false, failure);
           // With a network timeout the provider may already have processed this request.
           if (failure === "network / timeout") cache.flights[id] = flight;
@@ -1720,7 +1740,7 @@ guarded(function runResponse() {
         const waves = Math.floor(remainingMs / batchMs);
         const freshBatches = chunks.length + runningFresh + orphaned.filter(batch => !batch.repair).length;
         // Once another wave is unlikely to finish in time, avoid a last-minute burst.
-        const freshLimit = waves > 0 ? Math.min(maxFresh, Math.max(4, Math.ceil(freshBatches / waves))) : 4;
+        const freshLimit = Math.min(maxFresh, waves > 0 ? Math.max(4, Math.ceil(freshBatches / waves)) : 4);
         const canStart = remainingMs >= Math.min(batchMs, 3000) * 0.8;
         const freshSlot = canStart && runningFresh < freshLimit;
         const repairFits = count => activeRepairs === 0 && remainingMs >= repairBudgetMs(count);
