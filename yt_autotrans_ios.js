@@ -135,8 +135,18 @@ function parseArguments() {
     const value = String(argument[name] || "").trim();
     return value === "-" ? "" : value;
   }
-  options.provider = (setting("provider") || setting("Provider") || "google").toLowerCase();
-  if (options.provider === "azure") options.provider = "microsoft";
+  const toggles = { microsoft: "useMicrosoft", deepl: "useDeepL", youdao: "useYoudao" };
+  const providers = Object.keys(toggles);
+  if (providers.some(name => Object.prototype.hasOwnProperty.call(argument, toggles[name]))) {
+    const selected = providers.filter(name => /^(true|1|yes|on)$/i.test(setting(toggles[name])));
+    options.provider = selected[0] || "google";
+    options.providerConflict = selected.length > 1;
+  } else {
+    // Older modules pass a single provider name.
+    options.provider = (setting("provider") || setting("Provider") || "google").toLowerCase();
+    if (options.provider === "azure") options.provider = "microsoft";
+  }
+  options.menuLanguage = setting("menuLanguage");
   const keyNames = { microsoft: "azureKey", deepl: "deeplKey", youdao: "youdaoSecret" };
   options.apiKey = setting(keyNames[options.provider]);
   options.region = setting("azureRegion");
@@ -1520,6 +1530,14 @@ if (!meta) {
       headers: headers
     });
   }
+} else if (options.providerConflict) {
+  consumeMeta(metaState);
+  const messages = {
+    "zh-Hans": "请到小火箭「编辑参数」只开启一家翻译服务。使用 Google 请关闭三个开关。",
+    "zh-Hant": "請到小火箭「編輯參數」只開啟一家翻譯服務。使用 Google 請關閉三個開關。",
+    "en-us": "Open Edit Parameters and enable only one translation provider. For Google, turn all three off."
+  };
+  finishDiagnostic("multiple-providers", messages[options.menuLanguage] || messages["en-us"]);
 } else if (
   meta.sourceLang &&
   meta.targetLang &&
