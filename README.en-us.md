@@ -1,6 +1,6 @@
 # YT AutoTrans Enhanced for Shadowrocket
 
-[简体中文](./README.md) · [繁體中文](./README.zh-Hant.md) · **English (US)**
+[简体中文](./README.md) · [繁體中文](./README.zh-Hant.md) · **ENGLISH**
 
 Translate an existing caption track in the YouTube app on iPhone or iPad using Shadowrocket. By default, you see only the translation in the language you chose in YouTube. Bilingual mode puts the translation above the original. This module adapts **YT AutoTrans Error**, a Surge project by CyberDoctor2023. [Upstream project](https://github.com/CyberDoctor2023/yt-autotrans)
 
