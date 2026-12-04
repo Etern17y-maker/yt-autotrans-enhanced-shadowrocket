@@ -10,7 +10,7 @@
 
 ### 1. 导入并启用模块
 
-长按并复制[简体中文模块链接](https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.zh-Hans.sgmodule)。打开 Shadowrocket，点击底栏左起第二个「配置」，再点击列表中「Wi-Fi 上传」下方的「模块」。
+长按并复制[简体中文模块链接](https://raw.githubusercontent.com/Etern17y1337/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.zh-Hans.sgmodule)。打开 Shadowrocket，点击底栏左起第二个「配置」，再点击列表中「Wi-Fi 上传」下方的「模块」。
 
 <img src="images/01-config-nav.jpg" width="450" alt="先点底栏的配置，再点列表中的模块，两处都有红框">
 
@@ -140,7 +140,7 @@
 
 ### 1. 匯入並啟用模組
 
-長按並複製[繁體中文模組網址](https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.zh-Hant.sgmodule)。開啟 Shadowrocket，點擊底欄左起第二個「設定檔（Config）」，再點擊清單中「Wi-Fi 上傳」下方的「模組」。
+長按並複製[繁體中文模組網址](https://raw.githubusercontent.com/Etern17y1337/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.zh-Hant.sgmodule)。開啟 Shadowrocket，點擊底欄左起第二個「設定檔（Config）」，再點擊清單中「Wi-Fi 上傳」下方的「模組」。
 
 <img src="images/01-config-nav.jpg" width="450" alt="先點底欄的設定檔，再點清單中的模組，兩處皆有紅框標示">
 
@@ -270,7 +270,7 @@ This guide walks you through enabling auto-translated captions in the YouTube ap
 
 ### 1. Import and Enable the Module
 
-Long-press and copy the [English module URL](https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.en-us.sgmodule). Open Shadowrocket, tap **Config** (second tab from the left on the bottom bar), then tap **Modules** (below **Wi-Fi Upload**).
+Long-press and copy the [English module URL](https://raw.githubusercontent.com/Etern17y1337/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.en-us.sgmodule). Open Shadowrocket, tap **Config** (second tab from the left on the bottom bar), then tap **Modules** (below **Wi-Fi Upload**).
 
 <img src="images/01-config-nav.jpg" width="450" alt="Tap Config on the bottom bar, then tap Modules in the list (both highlighted in red)">
 

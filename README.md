@@ -15,7 +15,7 @@
 1. 复制下方的简体中文模块地址。模块语言仅决定 Shadowrocket 中「编辑参数」菜单的界面文字，字幕的目标语言在 YouTube 中单独选择。
 
    ```text
-   https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.zh-Hans.sgmodule
+   https://raw.githubusercontent.com/Etern17y1337/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.zh-Hans.sgmodule
    ```
 
 2. 打开 **Shadowrocket → 配置 → 模块 → ＋**，粘贴地址并下载，确认勾选启用该模块。若已安装旧版或其他语言版本，请仅启用其中一个。请求脚本与响应脚本会自动下载。
@@ -70,7 +70,7 @@
 1. 複製下方的繁體中文模組網址。模組語言僅決定 Shadowrocket 參數選單的顯示文字，字幕的目標語言請在 YouTube 中另行選擇。
 
    ```text
-   https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.zh-Hant.sgmodule
+   https://raw.githubusercontent.com/Etern17y1337/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.zh-Hant.sgmodule
    ```
 
 2. 開啟 **Shadowrocket → 設定檔（Config）→ 模組 → ＋**，貼上網址下載並啟用該模組。若已安裝舊版或其他語言版本，請僅啟用其中一個。請求與回應腳本會自動下載。
@@ -125,7 +125,7 @@ Translate existing caption tracks in the YouTube app on iPhone and iPad using Sh
 1. Copy the English module URL below. The module edition only controls Shadowrocket’s parameter labels—you choose the caption translation language separately in YouTube.
 
    ```text
-   https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.en-us.sgmodule
+   https://raw.githubusercontent.com/Etern17y1337/yt-autotrans-enhanced-shadowrocket/main/YT-AutoTrans-Shadowrocket.en-us.sgmodule
    ```
 
 2. Open **Shadowrocket → Config → Modules → ＋**, paste the URL, download the module, and enable it. If you have an older version or another language edition installed, keep only one enabled. Shadowrocket downloads the request and response scripts automatically.
