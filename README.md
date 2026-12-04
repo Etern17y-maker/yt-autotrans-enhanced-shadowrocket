@@ -25,10 +25,6 @@
 
 4. 开启 Shadowrocket 连接，在 YouTube 中播放一段带有原始字幕的视频，点击 **⚙ → 字幕 → 自动翻译**，选择目标语言（例如「中文（简体）」）。视频需具备可用的原始字幕轨。
 
-### 选择翻译服务
-
-打开 **配置 → 模块 → 点击模块名称 → 编辑参数**。默认关闭「启用第三方API」，使用 Google 翻译，无需密钥。要使用自己的账户，打开此开关，在「翻译服务（编号）」填 `1`（微软）、`2`（DeepL）或 `3`（有道），再填写对应凭据。可同时保存多家的凭据，切换时只改编号。
-
 ### 调整字幕样式
 
 前往 **配置 → 模块 → 点击模块名称 → 编辑参数**，修改并保存后，重新打开视频并再次选择字幕语言即可生效。
@@ -43,6 +39,10 @@
 | 翻译中系统通知 | 开 | 等待超过 0.5 秒仍未完成翻译时推送通知（需在 iOS 中允许 Shadowrocket 通知）。 |
 
 **推荐示例**：若希望译文更醒目，可开启「双语字幕」，将「译文字号」设为 **125**、「原文字号」设为 **85**，两项每行字数保持 **0**。
+
+### 选择翻译服务
+
+打开 **配置 → 模块 → 点击模块名称 → 编辑参数**。默认关闭「启用第三方API」，使用 Google 翻译，无需密钥。要使用自己的账户，打开此开关，在「翻译服务（编号）」填 `1`（微软）、`2`（DeepL）或 `3`（有道），再填写对应凭据。可同时保存多家的凭据，切换时只改编号。
 
 ### 排查与更新
 
@@ -84,10 +84,6 @@
 
 4. 連上 Shadowrocket，在 YouTube 播放含有原始字幕的影片，點擊 **⚙ → 字幕 → 自動翻譯**，選擇目標語言（例如「中文（繁體）」）。影片須具備可用的原始字幕軌。
 
-### 選擇翻譯服務
-
-開啟 **設定檔 → 模組 → 點選模組名稱 → 編輯參數**。預設關閉「啟用第三方API」，使用 Google 翻譯，無需金鑰。若要使用自己的帳戶，開啟此選項，在「翻譯服務（編號）」填入 `1`（微軟）、`2`（DeepL）或 `3`（有道），再填入對應憑證。可以同時儲存多家服務的金鑰，切換時只需變更編號。
-
 ### 調整字幕樣式
 
 前往 **設定檔 → 模組 → 點選模組名稱 → 編輯參數**，儲存變更後重新開啟影片，並再次選擇字幕語言即可套用。
@@ -102,6 +98,10 @@
 | 翻譯中系統通知 | 開 | 等候達 0.5 秒仍未完成翻譯時，由 Shadowrocket 推播通知（須允許 iOS 通知）。 |
 
 **推薦範例**：若希望譯文更醒目，可開啟「雙語字幕」，將「譯文字級」設為 **125**、「原文字級」設為 **85**，兩項每行字數均保留 **0**。
+
+### 選擇翻譯服務
+
+開啟 **設定檔 → 模組 → 點選模組名稱 → 編輯參數**。預設關閉「啟用第三方API」，使用 Google 翻譯，無需金鑰。若要使用自己的帳戶，開啟此選項，在「翻譯服務（編號）」填入 `1`（微軟）、`2`（DeepL）或 `3`（有道），再填入對應憑證。可以同時儲存多家服務的金鑰，切換時只需變更編號。
 
 ### 疑難排解與更新
 
@@ -143,10 +143,6 @@
 
 4. Connect Shadowrocket and play a video with captions in YouTube. Tap **⚙ → Captions → Auto-translate** and choose your target language. The video must have an available source caption track.
 
-### Choose a translation provider
-
-Open **Config → Modules → tap the module name → Edit Parameters**. With **Enable third-party API** off (the default), the module uses Google Translate without an API key. To use your own account, turn the switch on, set **Translation provider (number)** to `1` (Microsoft), `2` (DeepL), or `3` (Youdao), and enter that provider’s credentials. You can save credentials for several providers and switch by changing the number.
-
 ### Customize Captions
 
 Go to **Config → Modules**, tap the module name, and select **Edit Parameters**. After saving your changes, reopen the video and reselect the caption language for the new settings to take effect.
@@ -161,6 +157,10 @@ Go to **Config → Modules**, tap the module name, and select **Edit Parameters*
 | Translation loading notification | On | Sends a Shadowrocket notification if translation is still pending after 0.5 seconds (requires iOS notification permission). |
 
 **Example**: For a more prominent translation, enable **Bilingual captions**, set **Translation size** to **125** and **Original text size** to **85**, and leave both line lengths at **0**.
+
+### Choose a translation provider
+
+Open **Config → Modules → tap the module name → Edit Parameters**. With **Enable third-party API** off (the default), the module uses Google Translate without an API key. To use your own account, turn the switch on, set **Translation provider (number)** to `1` (Microsoft), `2` (DeepL), or `3` (Youdao), and enter that provider’s credentials. You can save credentials for several providers and switch by changing the number.
 
 ### Troubleshooting & Updates
 
