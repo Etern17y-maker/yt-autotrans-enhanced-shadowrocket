@@ -34,7 +34,7 @@ function providerReply(provider, rows, translate) {
 
 let redirectTime = 1000000;
 function play(count, provider, { drop, stall, store = new Map(), bilingual = false, batchDelay = 1400, repairDelay = 1200,
-  alterRows, writeCache } = {}) {
+  alterRows, writeCache, asr = false } = {}) {
   const calls = [], notices = [], logs = [], timers = [], seen = new Set();
   const active = { fresh: 0, repair: 0 }, peak = { fresh: 0, repair: 0, total: 0 };
   const createdAt = ++redirectTime;
@@ -44,7 +44,7 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
   const cues = Array.from({length: count}, (_, i) => '<p t="' + i * 1000 + '" d="900">Cue ' + i + '</p>');
   script.runInNewContext({
     URL, Intl, Date: Clock, console: { log: line => logs.push(line) }, setTimeout: schedule,
-    $request: { url: "https://www.youtube.com/api/timedtext?v=fixture&lang=en" },
+    $request: { url: "https://www.youtube.com/api/timedtext?v=fixture&lang=en" + (asr ? "&kind=asr" : "") },
     $response: { headers: {}, body: "<timedtext><body>" + cues.join("") + "</body></timedtext>" },
     $argument: { thirdPartyAPI: String(provider !== "0"), serviceNumber: provider,
       azureKey: "mock", deeplKey: "mock", youdaoId: "mock", youdaoSecret: "mock", aiModel: "mock", aiKey: "mock",
@@ -98,6 +98,22 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
   assert(now - createdAt <= 6500);
   return {output, calls, peak, notices, logs, store, elapsed: now - createdAt};
 }
+
+for (const provider of ["0", "1", "2", "3", "4"]) {
+  const count = provider === "0" ? 3261 : 1994;
+  const asr = {asr: true, batchDelay: 100};
+  const cold = play(count, provider, asr);
+  assert.match(cold.output.headers["X-YT-AutoTrans"], /;missing=0;/);
+  const [key, raw] = [...cold.store].find(([k]) => k.startsWith("yt_tt_resume_") && !k.endsWith("_owner"));
+  const snapshot = JSON.parse(raw);
+  delete snapshot.cueRetries;
+  delete snapshot.items[7];
+  cold.store.set(key, JSON.stringify(snapshot));
+  const resumed = play(count, provider, {...asr, store: cold.store});
+  assert.deepEqual(resumed.calls.flatMap(c => c.rows.map(r => r.text)), ["Cue 7"]);
+  assert.match(resumed.output.headers["X-YT-AutoTrans"], /;missing=0;/);
+}
+console.log("PASS: long automatic captions on all providers and resume from a snapshot without retry counters");
 
 // More than 24 fresh batches, including one cue that requires repair.
 for (const provider of ["0", "1", "2", "3", "4"]) {

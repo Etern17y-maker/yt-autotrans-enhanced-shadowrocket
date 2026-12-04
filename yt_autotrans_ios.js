@@ -233,11 +233,13 @@ function getTranslationCache(key) {
       version: CACHE_VERSION,
       createdAt: Date.now(),
       expiresAt: Date.now() + CACHE_TTL_MS,
-      items: {}
+      items: {},
+      cueRetries: {}
     };
   }
 
   cache.expiresAt = Date.now() + CACHE_TTL_MS;
+  if (!cache.cueRetries) cache.cueRetries = {};
   return cache;
 }
 
