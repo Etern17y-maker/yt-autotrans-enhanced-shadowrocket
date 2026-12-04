@@ -137,7 +137,13 @@ function parseArguments() {
   }
   const toggles = { microsoft: "useMicrosoft", deepl: "useDeepL", youdao: "useYoudao" };
   const providers = Object.keys(toggles);
-  if (providers.some(name => Object.prototype.hasOwnProperty.call(argument, toggles[name]))) {
+  if (Object.prototype.hasOwnProperty.call(argument, "thirdPartyAPI")) {
+    const enabled = /^(true|1|yes|on)$/i.test(setting("thirdPartyAPI"));
+    const choices = { "1": "microsoft", "2": "deepl", "3": "youdao" };
+    const choice = setting("serviceNumber");
+    options.provider = enabled ? choices[choice] : "google";
+    options.invalidServiceNumber = enabled && !Object.prototype.hasOwnProperty.call(choices, choice);
+  } else if (providers.some(name => Object.prototype.hasOwnProperty.call(argument, toggles[name]))) {
     const selected = providers.filter(name => /^(true|1|yes|on)$/i.test(setting(toggles[name])));
     options.provider = selected[0] || "google";
     options.providerConflict = selected.length > 1;
@@ -1530,6 +1536,14 @@ if (!meta) {
       headers: headers
     });
   }
+} else if (options.invalidServiceNumber) {
+  consumeMeta(metaState);
+  const messages = {
+    "zh-Hans": "请在「翻译服务」填 1（微软）、2（DeepL）或 3（有道）。",
+    "zh-Hant": "請在「翻譯服務」填 1（微軟）、2（DeepL）或 3（有道）。",
+    "en-us": "Set Translation provider to 1 (Microsoft), 2 (DeepL), or 3 (Youdao)."
+  };
+  finishDiagnostic("invalid-service-number", messages[options.menuLanguage] || messages["en-us"]);
 } else if (options.providerConflict) {
   consumeMeta(metaState);
   const messages = {
