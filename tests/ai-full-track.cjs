@@ -126,17 +126,20 @@ assert.match(retried.output.headers["X-YT-AutoTrans"], /;missing=0;/);
 
 // More than 24 fresh batches, including one cue that requires repair.
 for (const provider of ["0", "1", "2", "3", "4"]) {
-  const complete = play(1025, provider, {drop: (text, repair) => text === "Cue 5" && !repair});
+  const google = provider === "0";
+  const complete = play(1025, provider, {batchDelay: google ? 400 : 1400, drop: (text, repair) => text === "Cue 5" && !repair});
   assert.equal(complete.calls.filter(c => !c.repair).length, 33);
   assert.deepEqual(complete.calls.filter(c => c.repair).flatMap(c => c.rows.map(r => r.text)), ["Cue 5"]);
-  assert(complete.peak.fresh >= 16 && complete.peak.fresh <= 32);
-  assert(complete.peak.total <= 33);
+  if (google) assert.equal(complete.peak.fresh, 4);
+  else assert(complete.peak.fresh >= 16 && complete.peak.fresh <= 32);
+  assert(complete.peak.total <= (google ? 4 : 33));
   assert.equal(complete.peak.repair, 1);
   assert.deepEqual([...complete.output.body.matchAll(/译(\d+)/g)].map(m => Number(m[1])), Array.from({length: 1025}, (_, i) => i));
   assert(!complete.output.body.includes("Cue "));
-  const fast = play(859, provider, {batchDelay: 2400});
+  const fast = play(859, provider, {batchDelay: google ? 500 : 2400});
   assert(fast.elapsed <= 7500 && fast.output.body.includes("译858"));
-  assert(fast.peak.fresh > 4 && fast.peak.fresh <= 32);
+  if (google) assert.equal(fast.peak.total, 4);
+  else assert(fast.peak.fresh > 4 && fast.peak.fresh <= 32);
   assert.equal(play(20, provider).peak.fresh, 1);
   const warm = play(1025, provider, {store: complete.store, bilingual: true});
   assert.equal(warm.calls.length, 0);
@@ -161,7 +164,7 @@ console.log("PASS: all five providers return complete tracks after one player re
 function interruptedPlayback(provider, twice = false, overlap = false, hardDeadline = false) {
   const store = new Map(), events = [], calls = [], results = [];
   let now = 100000, peak = 0;
-  const count = twice ? 32 : 859;
+  const count = twice ? 32 : provider === "0" ? 223 : 859;
   const body = "<timedtext><body>" + Array.from({length: count}, (_, i) =>
     '<p t="' + i * 1000 + '" d="900">Cue ' + i + '</p>').join("") + "</body></timedtext>";
   function later(ms, fn) { events.push({at: now + ms, fn}); }
@@ -194,6 +197,7 @@ function interruptedPlayback(provider, twice = false, overlap = false, hardDeadl
         }
         calls.push(call);
         const live = calls.filter(c => c.player.alive && !c.done);
+        if (provider === "0") assert(live.length <= 4);
         assert(live.filter(c => c.rows.length > 1).length <= 32);
         assert(live.filter(c => c.rows.length === 1).length <= 1);
         peak = Math.max(peak, live.length);

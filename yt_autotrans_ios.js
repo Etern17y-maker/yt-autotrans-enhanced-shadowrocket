@@ -1548,10 +1548,12 @@ guarded(function runResponse() {
     const missingReason = isAiTranslation ? "AI missing cues" : (options.provider === "google" ? "Google missing cues" : "missing cues");
     let cache, chunks, repairs, orphaned;
     let generation = 0;
+    const google = options.provider === "google";
+    const concurrencyCap = google ? 4 : 32;
     const pressureKey = "yt_tt_pressure_" + apiFingerprint();
     const pressure = readJson(pressureKey);
     let growthAfter = pressure && pressure.until > Date.now() ? pressure.until : 0;
-    let maxFresh = growthAfter ? Math.max(1, Math.min(32, Number(pressure.limit) || 4)) : 16;
+    let maxFresh = Math.min(concurrencyCap, growthAfter ? Math.max(1, Number(pressure.limit) || 4) : 16);
     let sawRateLimit = false;
     let batchMs = 3000;
     let unconfirmedBatches = 0;
@@ -1665,7 +1667,7 @@ guarded(function runResponse() {
               maxFresh = Math.max(4, Math.floor(maxFresh / 2));
               growthAfter = Date.now() + latency;
             } else if (latency <= batchMs * 1.25 && values.some(Boolean)) {
-              maxFresh = Math.min(32, maxFresh + 1);
+              maxFresh = Math.min(concurrencyCap, maxFresh + 1);
             }
           }
           batchMs = 0.7 * batchMs + 0.3 * latency;
@@ -1734,6 +1736,8 @@ guarded(function runResponse() {
       // in memory and collect other callbacks without submitting any more work.
       if (!flushResults()) return;
       while (!responseClosed && !finished && !failure && ownsTrack()) {
+        // Google shares its four batch slots between fresh, repair and resumed work.
+        if (google && active >= concurrencyCap) break;
         const runningFresh = active - activeRepairs;
         const remainingMs = stopAt - Date.now();
         if (remainingMs <= 0) { deadline(); return; }
