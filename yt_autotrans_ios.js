@@ -820,8 +820,8 @@ function makePlan(items, input) {
     isChunkedResponse();
 
   if (options.provider === "ai") {
-    // Return available translations before the iOS player closes the request.
-    return { longTrack, deadlineMs: 5500, maxChunks: MAX_CHUNKS_PER_RESPONSE,
+    // Keep this response open across batches. Leave headroom under the module's 600s timeout.
+    return { longTrack, deadlineMs: 590000, maxChunks: Infinity,
       maxParallelRequests: 3, maxTranslateBodyLength: 6500, allowSelfReload: false };
   }
 
@@ -1199,7 +1199,7 @@ function readAiBatch(result, texts) {
   for (const row of rows) {
     const index = resolveAiCue(row && row.id, texts.length);
     if (index === -1) { ambiguous = true; continue; }
-    const text = typeof row.text === "string" ? row.text.trim() : "";
+    const text = typeof row.text === "string" ? cleanSpeakerMarkers(row.text.trim()) : "";
     if (!text || conflicts.has(index)) continue;
     if (translations[index] && translations[index] !== text) {
       delete translations[index];
@@ -1483,26 +1483,18 @@ function selfReload(cache, cacheStateKey, reloadStateKey) {
   });
 }
 
-function finish(items, translatedCount, cache, key, reloadStateKey, options, useAsrLayout, status, stats) {
+function renderTrack(body, items, options, useAsrLayout) {
   let index = 0;
   const replacements = {};
-
-  if (shouldSelfReload(items, translatedCount, reloadStateKey, !stats || stats.allowSelfReload !== false)) {
-    selfReload(cache, key, reloadStateKey);
-    return;
-  }
-
-  setReloadCount(reloadStateKey, 0);
-
   const layout = captionLayout(body, options);
   for (let itemIndex = 0; itemIndex < items.length; itemIndex += 1) {
     const item = items[itemIndex];
 
-    if (!item.translated && !(isAiTranslation && useAsrLayout && item.text)) {
+    if (!item.translated) {
       continue;
     }
 
-    const content = !item.translated ? encodeSubtitleText(item.text) : item.diagnostic
+    const content = item.diagnostic
       ? '<s ac="0">' + encodeSubtitleText(item.translated) + "</s>"
       : layout.format(item);
     const xml = "<p" + item.attrs + ">" + content + "</p>";
@@ -1524,7 +1516,21 @@ function finish(items, translatedCount, cache, key, reloadStateKey, options, use
 
     return replacement || match;
   });
-  body = layout.apply(body);
+  return layout.apply(body);
+}
+
+function finish(items, translatedCount, cache, key, reloadStateKey, options, useAsrLayout, status, stats) {
+  if (shouldSelfReload(items, translatedCount, reloadStateKey, !stats || stats.allowSelfReload !== false)) {
+    selfReload(cache, key, reloadStateKey);
+    return;
+  }
+
+  setReloadCount(reloadStateKey, 0);
+
+  const missing = countUntranslatedItems(items);
+  const withholdTrack = isAiTranslation && (missing > 0 || items.length === 0);
+  body = withholdTrack ? '<timedtext format="3"><body></body></timedtext>'
+    : renderTrack(body, items, options, useAsrLayout);
 
   if (!isAiTranslation) writeJson(key, cache);
   if (stats && stats.metaState) {
@@ -1545,7 +1551,7 @@ function finish(items, translatedCount, cache, key, reloadStateKey, options, use
     ";fail=" +
     (stats ? stats.failed : 0) +
     ";missing=" +
-    countUntranslatedItems(items) +
+    missing +
     (stats && stats.deadlineMs ? ";budget=" + stats.deadlineMs + "ms" : "") +
     translateStatsHeader() +
     (status ? ";status=" + status : "");
@@ -1748,7 +1754,7 @@ if (!meta) {
 
       finished = true;
       if (options.provider !== "google" && translatedCount > 0 && !failedCount && !serviceFailure &&
-          !(cueRetries && Object.keys(cueRetries).length) && (!status || status === "partial")) notifyApiResult(true);
+          (!isAiTranslation || countUntranslatedItems(items) === 0) && !status) notifyApiResult(true);
       if (options.provider === "google") {
         const reason = googleFailure || (status === "translate timeout" ? status : "");
         if (reason && !shouldSelfReload(items, translatedCount, reloadStateKey, plan.allowSelfReload)) notifyApiResult(false, reason);
@@ -1760,8 +1766,7 @@ if (!meta) {
           " pending=" + activeCount + " ms=" + (Date.now() - startedAt));
         if (activeCount === 0 && pendingUntil <= startedAt) clearStoreKey(pendingKey);
       }
-      const keepSourceCues = cueRetries && (serviceFailure === "AI cue IDs" || serviceFailure === "AI missing cues");
-      if (translatedCount === 0 && status && !keepSourceCues && !((isAiTranslation || options.provider === "google") && countCachedItems(items))) {
+      if (!isAiTranslation && translatedCount === 0 && status && !(options.provider === "google" && countCachedItems(items))) {
         if (options.debugTranslateFailure) {
           markDiagnosticTrack(items, translateFailureText(status));
           status = status + ";diagnostic=all-cues";
@@ -1770,6 +1775,10 @@ if (!meta) {
         }
       }
 
+      if (isAiTranslation && !status && !serviceFailure && countUntranslatedItems(items)) {
+        status = "AI missing cues";
+        notifyApiResult(false, status);
+      }
       returnTrack(translatedCount, completedCount, failedCount, status);
     }
 
@@ -1834,16 +1843,13 @@ if (!meta) {
         const isRepair = repairs.length > 0 && !repairActive;
         const activeFresh = activeCount - Number(repairActive);
         if (!isRepair && (!chunks.length || activeFresh >= plan.maxParallelRequests)) break;
-        if (isAiTranslation && dispatched > 0 && Date.now() - startedAt > plan.deadlineMs / 2) {
-          if (!activeCount) complete("partial");
-          break;
-        }
         const chunk = isRepair ? repairs.shift() : chunks.shift();
         if (isRepair) {
           repairActive = true;
           for (const item of chunk) cueRetries[item.index] = 2;
           writeJson(key, cache);
         }
+        if (isAiTranslation) $persistentStore.write(String(Date.now() + 30000), pendingKey);
         dispatched++;
         activeCount += 1;
 
@@ -1861,13 +1867,14 @@ if (!meta) {
     }
 
     if (!chunks.length && !repairs.length) {
-      returnTrack();
+      const incomplete = isAiTranslation && countUntranslatedItems(items) > 0;
+      if (incomplete && pendingUntil <= startedAt) notifyApiResult(false, "AI missing cues");
+      returnTrack(0, 0, 0, incomplete ? "AI missing cues" : "");
     } else if (isAiTranslation && pendingUntil > startedAt) {
       complete("recent request pending");
     } else {
       // If the host cancels the script, a player retry must not immediately
       // submit the same pending work again. Completed batches are cached above.
-      if (isAiTranslation) $persistentStore.write(String(startedAt + 30000), pendingKey);
       setTimeout(function () {
         complete("translate timeout");
       }, plan.deadlineMs);
