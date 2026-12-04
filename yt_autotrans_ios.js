@@ -1273,6 +1273,7 @@ function buildChunks(items, maxTranslateBodyLength, eligible) {
   let current = [];
   let encodedLength = 0;
   const textLimit = options.provider === "youdao" ? 5000 : maxTranslateBodyLength || MAX_TRANSLATE_BODY_LENGTH;
+  const cueLimit = options.provider === "google" ? Infinity : 32;
 
   for (let index = 0; index < items.length; index += 1) {
     if (!items[index].text || items[index].translated || (eligible && !eligible(index))) {
@@ -1285,7 +1286,7 @@ function buildChunks(items, maxTranslateBodyLength, eligible) {
     };
     const lineLength = encodeURIComponent(markedLine(nextItem)).length;
     // An encoded newline is %0A. Preserve the existing single oversized cue behavior.
-    if (current.length && (current.length >= 32 || encodedLength + 3 + lineLength > textLimit)) {
+    if (current.length && (current.length >= cueLimit || encodedLength + 3 + lineLength > textLimit)) {
       chunks.push(current);
       current = [];
       encodedLength = 0;

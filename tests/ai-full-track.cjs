@@ -9,7 +9,7 @@ function requestRows(provider, body) {
   switch (provider) {
     case "0": return new URLSearchParams(body).get("q").split("\n").map(line => {
       const [, id, text] = /^@@YT(\d+)@@ (.*)$/.exec(line);
-      return {id, text};
+      return {id, text: text.replace(/中+$/, "")};
     });
     case "1": return JSON.parse(body).map(row => ({text: row.Text}));
     case "2": return JSON.parse(body).text.map(text => ({text}));
@@ -33,15 +33,22 @@ function providerReply(provider, rows, translate) {
 }
 
 let redirectTime = 1000000;
+// Multi-wave scheduler tests need enough encoded text to fill their batches.
+function fixtureCues(count, padGoogle) {
+  const padding = padGoogle ? "中".repeat(count >= 900 ? 51 : 38) : "";
+  return Array.from({length: count}, (_, i) =>
+    '<p t="' + i * 1000 + '" d="900">Cue ' + i + padding + '</p>');
+}
+
 function play(count, provider, { drop, stall, store = new Map(), bilingual = false, batchDelay = 1400, repairDelay = 1200,
-  alterRows, writeCache, asr = false, httpStatus } = {}) {
+  alterRows, writeCache, asr = false, httpStatus, padGoogle = provider === "0" } = {}) {
   const calls = [], notices = [], logs = [], timers = [], seen = new Set();
   const active = { fresh: 0, repair: 0 }, peak = { fresh: 0, repair: 0, total: 0 };
   const createdAt = ++redirectTime;
   let now = createdAt, output, doneCount = 0;
   class Clock extends Date { static now() { return now; } }
   function schedule(fn, ms) { timers.push({ at: now + ms, fn }); }
-  const cues = Array.from({length: count}, (_, i) => '<p t="' + i * 1000 + '" d="900">Cue ' + i + '</p>');
+  const cues = fixtureCues(count, padGoogle);
   script.runInNewContext({
     URL, Intl, Date: Clock, console: { log: line => logs.push(line) }, setTimeout: schedule,
     $request: { url: "https://www.youtube.com/api/timedtext?v=fixture&lang=en" + (asr ? "&kind=asr" : "") },
@@ -64,7 +71,8 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
     }, post(req, cb) {
       const rows = requestRows(provider, req.body);
       const repair = seen.has(rows[0].text), slot = repair ? "repair" : "fresh";
-      assert(rows.length <= 32 && rows.length > 0);
+      assert(rows.length > 0);
+      if (provider !== "0") assert(rows.length <= 32);
       assert(rows.every(row => seen.has(row.text) === repair));
       rows.forEach(row => seen.add(row.text));
       if (provider === "4") {
@@ -98,6 +106,23 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
   assert.equal(doneCount, 1);
   assert(now - createdAt <= 6500);
   return {output, calls, peak, notices, logs, store, elapsed: now - createdAt};
+}
+
+const shortGoogle = play(185, "0", {padGoogle: false, drop: (text, repair) => !repair && Number(text.slice(4)) < 40});
+assert.deepEqual(shortGoogle.calls.map(c => [c.repair, c.rows.length]), [[false, 185], [true, 40]]);
+assert.match(shortGoogle.output.headers["X-YT-AutoTrans"], /;missing=0;/);
+for (const [count, limit] of [[700, 12000], [1700, 16000]]) {
+  const run = play(count, "0", {padGoogle: false});
+  const batches = run.calls.map(call => call.rows.map(row => "@@YT" + row.id + "@@ " + row.text));
+  assert(batches.length > 1);
+  assert.equal(batches.flat().length, count);
+  batches.forEach((lines, index) => {
+    assert(encodeURIComponent(lines.join("\n")).length <= limit);
+    if (index + 1 < batches.length) {
+      assert(encodeURIComponent([...lines, batches[index + 1][0]].join("\n")).length > limit);
+    }
+  });
+  assert.match(run.output.headers["X-YT-AutoTrans"], /;missing=0;/);
 }
 
 for (const provider of ["0", "1", "2", "3", "4"]) {
@@ -165,8 +190,7 @@ function interruptedPlayback(provider, twice = false, overlap = false, hardDeadl
   const store = new Map(), events = [], calls = [], results = [];
   let now = 100000, peak = 0;
   const count = twice ? 32 : provider === "0" ? 223 : 859;
-  const body = "<timedtext><body>" + Array.from({length: count}, (_, i) =>
-    '<p t="' + i * 1000 + '" d="900">Cue ' + i + '</p>').join("") + "</body></timedtext>";
+  const body = "<timedtext><body>" + fixtureCues(count, provider === "0").join("") + "</body></timedtext>";
   function later(ms, fn) { events.push({at: now + ms, fn}); }
   function start(name) {
     const player = {alive: true, name, start: now};
