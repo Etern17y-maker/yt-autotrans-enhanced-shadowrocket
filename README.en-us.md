@@ -43,6 +43,8 @@ Try the original captions on the same video first. If those work but auto-transl
 - **CyberDoctor2023’s upstream project** addresses HTTP 429 errors on YouTube’s iOS auto-translation requests. It records the selected language, redirects the request to obtain the original captions, sends caption text to Google Translate, and returns the translation to the player. The redirect, caption parser, batched translation, caching, retries, and original single-language and bilingual modes come from upstream. [Upstream documentation](https://github.com/CyberDoctor2023/yt-autotrans#english)
 - **This Shadowrocket adaptation** loads the upstream request script directly and ships a modified copy of the upstream response script. It adds three parameter-menu languages, separate size and line-length settings for each language, and an optional translation-loading notification. [Upstream request script](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_request.js) · [Upstream response script](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_response.js) · [Adapted response script](./yt_autotrans_ios.js)
 
+Original contributions to this adaptation are MIT-licensed. You may reuse, modify, and redistribute them. Include the applicable copyright and permission notices with copies or substantial portions. [Project license](./LICENSE) · [Third-party notices](./THIRD_PARTY_NOTICES.md)
+
 ---
 
 <a name="zh-hans"></a>
@@ -88,6 +90,8 @@ https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowroc
 - **上游**由 CyberDoctor2023 开发，针对 iOS YouTube 自动翻译字幕请求可能返回 HTTP 429 的问题。它记录所选目标语言，重定向以取得原始字幕，将字幕文本发往 Google 翻译接口，再把译文交回播放器。请求重定向、字幕解析、分批翻译、缓存、重试，以及原有的单语和双语模式，都来自上游。[原项目说明](https://github.com/CyberDoctor2023/yt-autotrans#中文)
 - **本项目**直接引用上游请求脚本；仓库中的响应脚本由上游响应脚本修改而来。Shadowrocket 版提供三种语言的参数菜单、译文与原文独立字号和行长，以及可关闭的翻译等待通知。[上游请求脚本](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_request.js) · [上游响应脚本](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_response.js) · [本版响应脚本](./yt_autotrans_ios.js)
 
+本项目的原创部分采用 MIT 许可证，允许引用、修改和再分发。分发副本或实质性部分时，请保留相应的版权和许可声明。[项目许可证](./LICENSE) · [第三方声明](./THIRD_PARTY_NOTICES.md)
+
 ---
 
 <a name="zh-hant"></a>
@@ -132,3 +136,5 @@ https://raw.githubusercontent.com/Etern17y-maker/yt-autotrans-enhanced-shadowroc
 
 - **上游**由 CyberDoctor2023 開發，處理 iOS YouTube 自動翻譯字幕請求可能收到 HTTP 429 的問題。它記錄目標語言，重新導向以取得原始字幕，將字幕文字送往 Google 翻譯介面，再將譯文傳回播放器。請求重新導向、字幕解析、分批翻譯、快取、重試，以及原有的單語與雙語模式，都來自上游。[原專案說明](https://github.com/CyberDoctor2023/yt-autotrans)
 - **本專案**直接引用上游的請求腳本，並以上游回應腳本為基礎修改。本版為 Shadowrocket 提供三種語言的參數選單、各自獨立的譯文與原文字級及每行字數，以及可關閉的翻譯等候通知。[上游請求腳本](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_request.js) · [上游回應腳本](https://github.com/CyberDoctor2023/yt-autotrans/blob/main/yt_autotrans_response.js) · [本版回應腳本](./yt_autotrans_ios.js)
+
+本專案的原創部分採用 MIT 授權條款，允許引用、修改及再散布。散布副本或實質部分時，請保留相應的著作權與授權聲明。[專案授權條款](./LICENSE) · [第三方聲明](./THIRD_PARTY_NOTICES.md)
