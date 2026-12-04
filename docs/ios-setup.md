@@ -103,18 +103,6 @@
 
 <a href="images/06-options-menu.jpg"><img src="images/06-options-menu.jpg" width="450" alt="所选模块上方弹出完整菜单，红框标出最下方的编辑参数"></a>
 
-#### 使用自己的翻译账户
-
-默认使用 Google，无需填写密钥。要切换服务，在「编辑参数」打开 **启用第三方API**，然后在 **翻译服务（编号）** 填一个数字。
-
-| 编号 | 服务商 | 填写哪些参数 |
-| --- | --- | --- |
-| `1` | 微软 Azure Translator | 「微软密钥」填资源密钥。区域资源或多服务资源还需在「微软区域」填资源所在区域，例如 `eastasia`。全局单服务资源可保留默认区域值 `-`。 |
-| `2` | DeepL API | 在「DeepL密钥」填 API 密钥。模块会根据密钥自动选择 Free 或 Pro 接口。 |
-| `3` | 有道智云 | 在「有道应用ID」和「有道应用密钥」填同一翻译应用的 ID 和密钥。 |
-
-例如，已保存微软和 DeepL 的密钥时，把编号从 `1` 改为 `2`，保存后重新打开视频，再选择字幕语言，即可改用 DeepL。关闭总开关即可恢复 Google。模块每次只调用选中的服务，额度和费用按该账户的套餐计算。分享配置或参数截图前，请移除密钥。
-
 #### 字幕显示与通知
 
 修改下表中的参数并保存后，请重新打开视频并再次选择字幕语言使其生效：
@@ -129,6 +117,18 @@
 | 翻译中系统通知 | 开 | 等待超过 0.5 秒仍未完成时可发送系统通知（需在 iOS 中允许 Shadowrocket 通知）；关闭后不影响正常翻译。 |
 
 例如：开启「双语字幕」，将「译文字号」设为 **125**、「原文字号」设为 **85**，两项每行字数保持 **0**，即可让译文更醒目且随屏幕自动折行。
+
+#### 使用自己的翻译账户
+
+默认使用 Google，无需填写密钥。要切换服务，在「编辑参数」打开 **启用第三方API**，然后在 **翻译服务（编号）** 填一个数字。
+
+| 编号 | 服务商 | 填写哪些参数 |
+| --- | --- | --- |
+| `1` | 微软 Azure Translator | 「微软密钥」填资源密钥。区域资源或多服务资源还需在「微软区域」填资源所在区域，例如 `eastasia`。全局单服务资源可保留默认区域值 `-`。 |
+| `2` | DeepL API | 在「DeepL密钥」填 API 密钥。模块会根据密钥自动选择 Free 或 Pro 接口。 |
+| `3` | 有道智云 | 在「有道应用ID」和「有道应用密钥」填同一翻译应用的 ID 和密钥。 |
+
+例如，已保存微软和 DeepL 的密钥时，把编号从 `1` 改为 `2`，保存后重新打开视频，再选择字幕语言，即可改用 DeepL。关闭总开关即可恢复 Google。模块每次只调用选中的服务，额度和费用按该账户的套餐计算。分享配置或参数截图前，请移除密钥。
 
 ### 常见问题与排查
 
@@ -247,18 +247,6 @@
 
 <a href="images/06-options-menu.jpg"><img src="images/06-options-menu.jpg" width="450" alt="所選模組上方彈出完整選單，紅框標示最下方的編輯參數"></a>
 
-#### 使用自己的翻譯帳戶
-
-預設使用 Google，無需填寫金鑰。若要切換服務，請在「編輯參數」開啟 **啟用第三方API**，然後在 **翻譯服務（編號）** 填入一個數字。
-
-| 編號 | 服務商 | 要填寫的參數 |
-| --- | --- | --- |
-| `1` | 微軟 Azure Translator | 在「微軟金鑰」填入資源金鑰。區域資源或多服務資源也要在「微軟區域」填入資源所在地區，例如 `eastasia`。全域單一服務資源可保留預設區域值 `-`。 |
-| `2` | DeepL API | 在「DeepL金鑰」填入 API 金鑰。模組會依金鑰自動選擇 Free 或 Pro 端點。 |
-| `3` | 有道智雲 | 在「有道應用ID」及「有道應用密鑰」填入同一個翻譯應用程式的 ID 與密鑰。 |
-
-例如，已儲存微軟與 DeepL 的金鑰時，將編號從 `1` 改為 `2`，儲存後重新開啟影片，再選一次字幕語言，即可改用 DeepL。關閉總開關即可恢復 Google。模組每次只呼叫選定的服務，用量及費用依該帳戶的方案計算。分享設定檔或參數截圖前，請移除金鑰。
-
 #### 字幕顯示與通知
 
 修改下表參數並儲存後，請重新開啟影片並再次選擇字幕語言使其生效：
@@ -273,6 +261,18 @@
 | 翻譯中系統通知 | 開 | 等候超過 0.5 秒仍未完成時推播系統通知（須在 iOS 中允許 Shadowrocket 通知）；關閉後不影響正常翻譯。 |
 
 例如：開啟「雙語字幕」，將「譯文字級」設為 **125**、「原文字級」設為 **85**，兩項每行字數保留 **0**，即可讓譯文更醒目且依螢幕自動換行。
+
+#### 使用自己的翻譯帳戶
+
+預設使用 Google，無需填寫金鑰。若要切換服務，請在「編輯參數」開啟 **啟用第三方API**，然後在 **翻譯服務（編號）** 填入一個數字。
+
+| 編號 | 服務商 | 要填寫的參數 |
+| --- | --- | --- |
+| `1` | 微軟 Azure Translator | 在「微軟金鑰」填入資源金鑰。區域資源或多服務資源也要在「微軟區域」填入資源所在地區，例如 `eastasia`。全域單一服務資源可保留預設區域值 `-`。 |
+| `2` | DeepL API | 在「DeepL金鑰」填入 API 金鑰。模組會依金鑰自動選擇 Free 或 Pro 端點。 |
+| `3` | 有道智雲 | 在「有道應用ID」及「有道應用密鑰」填入同一個翻譯應用程式的 ID 與密鑰。 |
+
+例如，已儲存微軟與 DeepL 的金鑰時，將編號從 `1` 改為 `2`，儲存後重新開啟影片，再選一次字幕語言，即可改用 DeepL。關閉總開關即可恢復 Google。模組每次只呼叫選定的服務，用量及費用依該帳戶的方案計算。分享設定檔或參數截圖前，請移除金鑰。
 
 ### 常見問題與排解
 
@@ -391,18 +391,6 @@ A pop-up menu appears above the module. Tap **Edit Parameters** (with the gear i
 
 <a href="images/06-options-menu.jpg"><img src="images/06-options-menu.jpg" width="450" alt="Module pop-up menu highlighting Edit Parameters at the bottom"></a>
 
-#### Use your own translation account
-
-Google Translate works by default without an API key. To switch providers, open **Edit Parameters**, turn on **Enable third-party API**, and enter one number in **Translation provider (number)**.
-
-| Number | Provider | Fields to fill in |
-| --- | --- | --- |
-| `1` | Microsoft Azure Translator | Enter the resource key in **Microsoft key**. For a regional or multi-service resource, set **Microsoft region** to its Azure region, such as `eastasia`. For a global single-service resource, leave the region at its default (`-`). |
-| `2` | DeepL API | Enter your API key in **DeepL key**. The module selects the Free or Pro endpoint from the key. |
-| `3` | Youdao | Enter the ID and secret from the same translation application in **Youdao app ID** and **Youdao app secret**. |
-
-For example, if you have saved both Microsoft and DeepL keys, change `1` to `2`, save, reopen the video, and select the caption language again to use DeepL. Turn the switch off to return to Google. Only the selected provider receives translation requests. Its account quotas and pricing apply. Remove credentials before sharing a configuration or a screenshot of these fields.
-
 #### Caption display and notifications
 
 After changing any parameters below and saving, reopen the video and select the caption language again for the changes to take effect:
@@ -417,6 +405,18 @@ After changing any parameters below and saving, reopen the video and select the 
 | Translation loading notification | On | Sends a notification if translation is still pending after 0.5 seconds (requires iOS notification permission). Translation still works when turned off. |
 
 For example, enable **Bilingual captions**, set **Translation size** to **125** and **Original text size** to **85**, and leave both line lengths at **0** for a more prominent translation that wraps naturally to your screen.
+
+#### Use your own translation account
+
+Google Translate works by default without an API key. To switch providers, open **Edit Parameters**, turn on **Enable third-party API**, and enter one number in **Translation provider (number)**.
+
+| Number | Provider | Fields to fill in |
+| --- | --- | --- |
+| `1` | Microsoft Azure Translator | Enter the resource key in **Microsoft key**. For a regional or multi-service resource, set **Microsoft region** to its Azure region, such as `eastasia`. For a global single-service resource, leave the region at its default (`-`). |
+| `2` | DeepL API | Enter your API key in **DeepL key**. The module selects the Free or Pro endpoint from the key. |
+| `3` | Youdao | Enter the ID and secret from the same translation application in **Youdao app ID** and **Youdao app secret**. |
+
+For example, if you have saved both Microsoft and DeepL keys, change `1` to `2`, save, reopen the video, and select the caption language again to use DeepL. Turn the switch off to return to Google. Only the selected provider receives translation requests. Its account quotas and pricing apply. Remove credentials before sharing a configuration or a screenshot of these fields.
 
 ### Troubleshooting
 
