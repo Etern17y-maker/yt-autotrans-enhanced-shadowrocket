@@ -27,9 +27,32 @@ const CACHE_VERSION = 20;
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const NO_META_TEXT = "[YT AutoTrans] skipped=no-meta\n响应脚本已命中，但没有找到 tlang 元数据。\n请检查本次请求前是否有 youtube-timedtext-request 302。";
 
-const httpResponse = typeof $response === "undefined" ? {} : $response;
-let body = httpResponse.body || "";
-let headers = Object.assign({}, httpResponse.headers || {});
+const options = {notifyErrors: true};
+let body = "", headers = {}, graphemes;
+let responseClosed = false, errorNotified = false;
+
+function finishResponse(result) {
+  if (responseClosed) return;
+  responseClosed = true;
+  $done(result);
+}
+
+// Shadowrocket delivers timers and HTTP completions in independent WebKit callbacks.
+function guarded(callback) {
+  return function (...args) {
+    if (responseClosed) return;
+    try {
+      return callback(...args);
+    } catch (error) {
+      const kind = error && ["TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError"].includes(error.name)
+        ? error.name : "Error";
+      console.log("YT AutoTrans script exception: " + kind);
+      notifyApiResult(false, "script exception", kind);
+      finishResponse({status: 503, headers: {"Content-Type": "text/xml; charset=UTF-8", "Cache-Control": "no-store",
+        "Retry-After": "1", "X-YT-AutoTrans": "status=script exception"}, body: '<timedtext format="3"><body></body></timedtext>'});
+    }
+  };
+}
 let serviceFailure = "";
 const translateStats = {
   postError: 0,
@@ -98,25 +121,28 @@ function canonicalTimedtextUrl(urlString) {
 }
 
 function parseArguments() {
-  const options = {};
   let argument = {};
 
   if (typeof $argument === "string" && $argument) {
     const pairs = $argument.split("&");
 
+    let decodeError;
     for (let index = 0; index < pairs.length; index += 1) {
       const pair = pairs[index].split("=");
-      const key = decodeURIComponent(pair[0] || "");
-      const value = decodeURIComponent(pair.slice(1).join("=") || "");
-
-      if (key) {
-        argument[key] = value;
-      }
+      try {
+        const key = decodeURIComponent(pair[0] || "");
+        if (key) argument[key] = decodeURIComponent(pair.slice(1).join("="));
+      } catch (error) { decodeError = error; }
+    }
+    if (decodeError) {
+      setNoticeOptions(argument);
+      throw decodeError;
     }
   } else if (typeof $argument === "object" && $argument) {
     argument = $argument;
   }
 
+  setNoticeOptions(argument);
   const mode = String(argument.mode || argument.Mode || "").toLowerCase();
   const debug = String(argument.debug || argument.Debug || "translate").toLowerCase();
   function setting(name) {
@@ -140,7 +166,6 @@ function parseArguments() {
     options.provider = (setting("provider") || setting("Provider") || "google").toLowerCase();
     if (options.provider === "azure") options.provider = "microsoft";
   }
-  options.menuLanguage = setting("menuLanguage");
   const keyNames = { microsoft: "azureKey", deepl: "deeplKey", youdao: "youdaoSecret", ai: "aiKey" };
   options.apiKey = setting(keyNames[options.provider]);
   if (options.provider === "ai") {
@@ -171,9 +196,12 @@ function parseArguments() {
   options.sourceSize = integer("sourceSize", 75, 200, 100);
   options.targetLimit = integer("targetLimit", 0, 200, 0);
   options.sourceLimit = integer("sourceLimit", 0, 200, 0);
-  options.notifyErrors = argument.notifyErrors == null || /^(true|1|yes|on)$/i.test(String(argument.notifyErrors));
   options.notify = argument.notify == null || /^(true|1|yes|on)$/i.test(String(argument.notify));
-  return options;
+}
+
+function setNoticeOptions(argument) {
+  options.notifyErrors = argument.notifyErrors == null || /^(true|1|yes|on)$/i.test(String(argument.notifyErrors));
+  options.menuLanguage = argument.menuLanguage;
 }
 
 function readJson(key) {
@@ -537,9 +565,6 @@ function clampOverlappingDurations(items) {
   }
 }
 
-const graphemes = typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
-  ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
-
 function wrapCaption(text, limit) {
   if (!limit) return text;
   return text.split("\n").map(function (paragraph) {
@@ -644,19 +669,22 @@ function apiFingerprint() {
   return options.noticeFingerprint;
 }
 
-function notifyApiResult(ok, reason) {
-  if ((!ok && !options.notifyErrors) || typeof $notification === "undefined") return;
+function notifyApiResult(ok, reason, detail) {
+  if ((!ok && (!options.notifyErrors || errorNotified)) || typeof $notification === "undefined") return;
   try {
     const locale = options.menuLanguage === "en-us" ? 2 : options.menuLanguage === "zh-Hant" ? 1 : 0;
     const words = (zh, hant, en) => [zh, hant, en][locale];
-    const config = apiFingerprint();
     const provider = ({ai: "AI", microsoft: "Microsoft", deepl: "DeepL", youdao: "Youdao", google: "Google"})[options.provider] || "API";
     let message;
     if (ok) {
-      if ($persistentStore.read("yt_tt_verified_config") === config) return;
+      if ($persistentStore.read("yt_tt_verified_config") === apiFingerprint()) return;
       message = words("已收到有效字幕译文", "已收到有效字幕譯文", "Received a valid caption translation");
     } else {
       const reasons = {
+        "script exception": words("字幕脚本异常", "字幕腳本異常", "Caption script error") + " · " + detail,
+        "invalid-service-number": words("翻译服务编号无效", "翻譯服務編號無效", "Invalid provider number"),
+        "multiple-providers": words("选择了多个翻译服务", "選擇了多個翻譯服務", "Multiple providers selected"),
+        "invalid-provider": words("未知翻译服务", "未知翻譯服務", "Unknown translation provider"),
         "HTTP 401": words("密钥验证失败", "金鑰驗證失敗", "API key authentication failed"),
         "HTTP 402": words("请检查账户余额", "請檢查帳戶餘額", "Check the account balance"),
         "HTTP 403": words("服务商拒绝访问，请检查权限", "服務商拒絕存取，請檢查權限", "Access denied. Check permissions"),
@@ -686,18 +714,13 @@ function notifyApiResult(ok, reason) {
         message = reasons[reason] || reason;
         if (/^HTTP /.test(reason) && reasons[reason]) message = reason + " · " + message;
       }
-      const track = new URL($request.url).searchParams.get("v") || $request.url;
-      const token = hashString(JSON.stringify([config, track, reason]));
-      const recent = readJson("yt_tt_error_notices") || {};
-      for (const k of Object.keys(recent)) if (Date.now() - recent[k] >= 60000) delete recent[k];
-      if (Object.prototype.hasOwnProperty.call(recent, token)) return;
-      recent[token] = Date.now();
-      writeJson("yt_tt_error_notices", recent);
+
     }
     const title = ok ? words("翻译接口已返回译文", "翻譯服務已傳回譯文", "Translation received") :
       words("字幕翻译未完成", "字幕翻譯未完成", "Caption translation incomplete");
     $notification.post("YT AutoTrans", title, provider + " · " + message);
-    if (ok) $persistentStore.write(config, "yt_tt_verified_config");
+    if (ok) $persistentStore.write(apiFingerprint(), "yt_tt_verified_config");
+    else errorNotified = true;
   } catch (error) {
     console.log("YT AutoTrans result notification unavailable");
   }
@@ -807,18 +830,16 @@ function handleTranslateResponse(method, error, response, data, callback) {
     return;
   }
 
+  let translated;
   try {
-    const translated = parseGoogleTranslate(data);
-
-    if (!translated) {
-      addTranslateStat(method, "empty");
-    }
-
-    callback(translated, translated ? "" : "empty response");
+    translated = parseGoogleTranslate(data);
   } catch (e) {
     addTranslateStat(method, "parse");
     callback("", "invalid response");
+    return;
   }
+  if (!translated) addTranslateStat(method, "empty");
+  callback(translated, translated ? "" : "empty response");
 }
 
 function splitMarkedTextForGet(text) {
@@ -862,9 +883,9 @@ function requestGoogleTranslation(method, text, sourceLang, targetLang, callback
   } else {
     request.url += "&" + query;
   }
-  $httpClient[method](request, function (error, response, data) {
+  $httpClient[method](request, guarded(function (error, response, data) {
     handleTranslateResponse(method, error, response, data, callback);
-  });
+  }));
 }
 
 function translateMarkedTextByGetFallback(text, sourceLang, targetLang, callback) {
@@ -1170,7 +1191,7 @@ function translateServiceChunk(chunk, source, target, callback) {
     return;
   }
   if (options.provider === "ai") console.log(label + " start");
-  $httpClient.post(request, function (error, response, data) {
+  $httpClient.post(request, guarded(function (error, response, data) {
     const status = Number(response && (response.status || response.statusCode));
     if (!status || (error && status < 300)) return fail("network / timeout");
     if (options.provider === "ai") console.log(label + " HTTP=" + status + " ms=" + (Date.now() - started));
@@ -1200,7 +1221,7 @@ function translateServiceChunk(chunk, source, target, callback) {
       return fail("invalid response");
     }
     callback(translations);
-  });
+  }));
 }
 
 function translateText(text, sourceLang, targetLang, callback) {
@@ -1376,7 +1397,8 @@ function finish(items, translatedCount, options, useAsrLayout, status, stats) {
       (status ? " (" + status + ")" : "")
   );
 
-  $done({
+  if (!status && !withholdTrack && translatedCount && options.provider !== "google") notifyApiResult(true);
+  finishResponse({
     ...(status === "translate timeout" && withholdTrack ? {status: 503} : {}),
     body: body,
     headers: headers
@@ -1409,378 +1431,391 @@ function finishDiagnostic(status, text) {
   normalizeHeaders();
   headers["X-YT-AutoTrans"] = status + ";diagnostic=all-cues;diagnosticItems=" + count;
 
-  $done({
+  finishResponse({
     body: body,
     headers: headers
   });
 }
 
-const options = parseArguments();
-const isAiTranslation = options.provider === "ai";
-const metaState = getMetaState();
-const meta = metaState ? metaState.meta : null;
+guarded(function runResponse() {
+  parseArguments();
+  const httpResponse = typeof $response === "undefined" ? {} : $response;
+  body = httpResponse.body || "";
+  headers = Object.assign({}, httpResponse.headers || {});
+  graphemes = (options.targetLimit || options.sourceLimit) && typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+  const isAiTranslation = options.provider === "ai";
+  const metaState = getMetaState();
+  const meta = metaState ? metaState.meta : null;
 
-if (!meta) {
-  console.log("YouTube timedtext skipped: no target language metadata");
-  if (options.debugNoMeta) {
-    finishDiagnostic("skipped=no-meta", NO_META_TEXT);
-  } else {
-    headers["X-YT-AutoTrans"] = "skipped=no-meta;diagnostic=off";
-    $done({
+  if (!meta) {
+    console.log("YouTube timedtext skipped: no target language metadata");
+    if (options.debugNoMeta) {
+      finishDiagnostic("skipped=no-meta", NO_META_TEXT);
+    } else {
+      headers["X-YT-AutoTrans"] = "skipped=no-meta;diagnostic=off";
+      finishResponse({
+        headers: headers
+      });
+    }
+  } else if (options.invalidServiceNumber) {
+    consumeMeta(metaState);
+    const messages = {
+      "zh-Hans": "请在「翻译服务」填 1（微软）、2（DeepL）、3（有道）或 4（自定义 AI 翻译）。",
+      "zh-Hant": "請在「翻譯服務」填 1（微軟）、2（DeepL）、3（有道）或 4（自訂 AI 翻譯）。",
+      "en-us": "Set Translation provider to 1 (Microsoft), 2 (DeepL), 3 (Youdao), or 4 (Custom AI translation)."
+    };
+    notifyApiResult(false, "invalid-service-number");
+    finishDiagnostic("invalid-service-number", messages[options.menuLanguage] || messages["en-us"]);
+  } else if (options.providerConflict) {
+    consumeMeta(metaState);
+    const messages = {
+      "zh-Hans": "请到小火箭「编辑参数」只开启一家翻译服务。使用 Google 请关闭三个开关。",
+      "zh-Hant": "請到小火箭「編輯參數」只開啟一家翻譯服務。使用 Google 請關閉三個開關。",
+      "en-us": "Open Edit Parameters and enable only one translation provider. For Google, turn all three off."
+    };
+    notifyApiResult(false, "multiple-providers");
+    finishDiagnostic("multiple-providers", messages[options.menuLanguage] || messages["en-us"]);
+  } else if (
+    meta.sourceLang &&
+    meta.targetLang &&
+    comparableLanguage(meta.sourceLang) === comparableLanguage(meta.targetLang)
+  ) {
+    console.log("YouTube timedtext skipped same language: " + meta.sourceLang);
+    consumeMeta(metaState);
+    headers["X-YT-AutoTrans"] = "skipped=same-language";
+    finishResponse({
       headers: headers
     });
-  }
-} else if (options.invalidServiceNumber) {
-  consumeMeta(metaState);
-  const messages = {
-    "zh-Hans": "请在「翻译服务」填 1（微软）、2（DeepL）、3（有道）或 4（自定义 AI 翻译）。",
-    "zh-Hant": "請在「翻譯服務」填 1（微軟）、2（DeepL）、3（有道）或 4（自訂 AI 翻譯）。",
-    "en-us": "Set Translation provider to 1 (Microsoft), 2 (DeepL), 3 (Youdao), or 4 (Custom AI translation)."
-  };
-  finishDiagnostic("invalid-service-number", messages[options.menuLanguage] || messages["en-us"]);
-} else if (options.providerConflict) {
-  consumeMeta(metaState);
-  const messages = {
-    "zh-Hans": "请到小火箭「编辑参数」只开启一家翻译服务。使用 Google 请关闭三个开关。",
-    "zh-Hant": "請到小火箭「編輯參數」只開啟一家翻譯服務。使用 Google 請關閉三個開關。",
-    "en-us": "Open Edit Parameters and enable only one translation provider. For Google, turn all three off."
-  };
-  finishDiagnostic("multiple-providers", messages[options.menuLanguage] || messages["en-us"]);
-} else if (
-  meta.sourceLang &&
-  meta.targetLang &&
-  comparableLanguage(meta.sourceLang) === comparableLanguage(meta.targetLang)
-) {
-  console.log("YouTube timedtext skipped same language: " + meta.sourceLang);
-  consumeMeta(metaState);
-  headers["X-YT-AutoTrans"] = "skipped=same-language";
-  $done({
-    headers: headers
-  });
-} else if (!["google", "microsoft", "deepl", "youdao", "ai"].includes(options.provider)) {
-  consumeMeta(metaState);
-  finishDiagnostic("invalid-provider", "[YT AutoTrans] Choose Google, Microsoft, DeepL, Youdao or Custom AI translation.");
-} else if (options.provider === "ai" && (!options.aiEndpoint || !options.aiModel || !options.apiKey)) {
-  consumeMeta(metaState);
-  const messages = {
-    "zh-Hans": "请填写 AI 接口的 HTTPS 地址、API 密钥和模型名称。",
-    "zh-Hant": "請填寫 AI 端點的 HTTPS 位址、API 金鑰與模型名稱。",
-    "en-us": "Enter the HTTPS AI endpoint, API key and model name in Edit Parameters."
-  };
-  notifyApiResult(false, "invalid-ai-settings");
-  finishDiagnostic("invalid-ai-settings", messages[options.menuLanguage] || messages["en-us"]);
-} else if (options.provider !== "google" && (!options.apiKey || (options.provider === "youdao" && !options.appId))) {
-  consumeMeta(metaState);
-  notifyApiResult(false, "missing-credentials");
-  finishDiagnostic("missing-credentials", "[YT AutoTrans] " + options.provider + " · 请在模块参数填写凭据 / Check credentials in Edit Parameters.");
-} else {
-  const stateUrl = canonicalTimedtextUrl(meta.cleanUrl || $request.url) +
-    (options.provider === "google" ? "" : "|" + options.provider) +
-    (options.provider === "ai" ? JSON.stringify([options.aiEndpoint, options.aiModel]) : "");
-  let items = [];
-  const useAsrLayout = isAutomaticCaption(body, $request.url);
-  let match;
-  let paragraphIndex = 0;
+  } else if (!["google", "microsoft", "deepl", "youdao", "ai"].includes(options.provider)) {
+    consumeMeta(metaState);
+    notifyApiResult(false, "invalid-provider");
+    finishDiagnostic("invalid-provider", "[YT AutoTrans] Choose Google, Microsoft, DeepL, Youdao or Custom AI translation.");
+  } else if (options.provider === "ai" && (!options.aiEndpoint || !options.aiModel || !options.apiKey)) {
+    consumeMeta(metaState);
+    const messages = {
+      "zh-Hans": "请填写 AI 接口的 HTTPS 地址、API 密钥和模型名称。",
+      "zh-Hant": "請填寫 AI 端點的 HTTPS 位址、API 金鑰與模型名稱。",
+      "en-us": "Enter the HTTPS AI endpoint, API key and model name in Edit Parameters."
+    };
+    notifyApiResult(false, "invalid-ai-settings");
+    finishDiagnostic("invalid-ai-settings", messages[options.menuLanguage] || messages["en-us"]);
+  } else if (options.provider !== "google" && (!options.apiKey || (options.provider === "youdao" && !options.appId))) {
+    consumeMeta(metaState);
+    notifyApiResult(false, "missing-credentials");
+    finishDiagnostic("missing-credentials", "[YT AutoTrans] " + options.provider + " · 请在模块参数填写凭据 / Check credentials in Edit Parameters.");
+  } else {
+    const stateUrl = canonicalTimedtextUrl(meta.cleanUrl || $request.url) +
+      (options.provider === "google" ? "" : "|" + options.provider) +
+      (options.provider === "ai" ? JSON.stringify([options.aiEndpoint, options.aiModel]) : "");
+    let items = [];
+    const useAsrLayout = isAutomaticCaption(body, $request.url);
+    let match;
+    let paragraphIndex = 0;
 
-  if (useAsrLayout) {
-    body = normalizeTimedtextLayout(body);
-  }
-
-  while ((match = pRegex.exec(body)) !== null) {
-    if (useAsrLayout && isSpacerParagraph(match[1], match[2])) {
-      paragraphIndex += 1;
-      continue;
+    if (useAsrLayout) {
+      body = normalizeTimedtextLayout(body);
     }
 
-    const splitItems = splitContent(match[1], match[2], paragraphIndex, useAsrLayout);
-    paragraphIndex += 1;
-
-    for (let splitIndex = 0; splitIndex < splitItems.length; splitIndex += 1) {
-      items.push(splitItems[splitIndex]);
-    }
-  }
-
-  if (useAsrLayout) {
-    clampOverlappingDurations(items);
-  }
-
-  // Signed playback URLs change on retry. Reuse a paid result only for identical
-  // cue text in the same order, video, language pair, endpoint and model.
-  const video = new URL($request.url).searchParams.get("v");
-  const identity = video ? [video, meta.sourceLang, options.provider, options.aiEndpoint,
-    options.aiModel, items.map(item => item.text)] : [stateUrl, items.map(item => item.text)];
-  const key = "yt_tt_resume_" + sha256(JSON.stringify([identity, meta.targetLang]));
-  const ownerKey = key + "_owner";
-  const startedAt = Date.now();
-  const token = startedAt + "-" + Math.random().toString(36).slice(2);
-  const plan = makePlan(items, body);
-  const missingReason = isAiTranslation ? "AI missing cues" : (options.provider === "google" ? "Google missing cues" : "missing cues");
-  let cache, chunks, repairs, orphaned;
-  let generation = 0;
-  const maxFresh = 16;
-  let batchMs = 3000;
-  let unconfirmedBatches = 0;
-  const unconfirmedCues = [];
-  let active = 0, activeRepairs = 0, completed = 0, translated = 0, failed = 0;
-  let finished = false, failure = "", watching = "";
-
-  function syncItems() {
-    items.forEach((item, i) => { item.translated = item.text && cache.items[i] || ""; });
-  }
-
-  function importPrevious() {
-    let previousKey = cacheKey(stateUrl, meta.targetLang);
-    if (isAiTranslation && video) {
-      const previousIdentity = JSON.stringify([video, meta.sourceLang, options.aiEndpoint,
-        options.aiModel, sha256(JSON.stringify(items.map(item => item.text)))]);
-      previousKey = cacheKey(previousIdentity, meta.targetLang);
-    }
-    const old = getTranslationCache(previousKey);
-    Object.assign(cache.items, old.items);
-    cache.cueRetries = Object.assign({}, old.cueRetries);
-    // In the older script an interrupted repair was marked exhausted before its callback.
-    if (Number($persistentStore.read(previousKey + "_pending")) > 0) {
-      for (const i of Object.keys(cache.cueRetries)) if (cache.cueRetries[i] === 2 && !cache.items[i]) cache.cueRetries[i] = 1;
-    }
-    cache.flights = {};
-  }
-
-  function owner() { return readJson(ownerKey); }
-  function ownsTrack() { const current = owner(); return current && current.id === token; }
-  function renew() { writeJson(ownerKey, {id: token, until: Date.now() + 2400}); }
-
-  // Verify the snapshot while the batch reservation and its results change together.
-  function saveTrack() {
-    const snapshot = JSON.stringify(cache);
-    try {
-      return $persistentStore.write(snapshot, key) !== false && $persistentStore.read(key) === snapshot;
-    } catch (error) {
-      return false;
-    }
-  }
-
-  function flushResults() {
-    if (!unconfirmedBatches) return true;
-    if (!saveTrack()) return false;
-    for (const i of unconfirmedCues) items[i].translated = cache.items[i];
-    translated += unconfirmedCues.length;
-    completed += unconfirmedBatches;
-    unconfirmedCues.length = 0;
-    unconfirmedBatches = 0;
-    return true;
-  }
-
-  // Use fresh-batch latency until repair measurements for this track are available.
-  function repairBaseMs(count) {
-    return 300 + (Math.max(600, batchMs) - 300) * count / 32;
-  }
-
-  function repairBudgetMs(count) {
-    const estimate = repairBaseMs(count) * (cache.repairScale || 1);
-    // Include jitter and leave a very slow estimate a chance at the start of a new window.
-    return Math.min(WORK_BUDGET_MS - 500, Math.ceil(estimate * 1.15 + 100));
-  }
-
-  function deliver(status) {
-    if (finished) return;
-    finished = true;
-    if (status) notifyApiResult(false, status);
-    else if (translated && options.provider !== "google") notifyApiResult(true);
-    finish(items, translated, options, useAsrLayout, status,
-      {requested: completed, failed, longTrack: plan.longTrack, deadlineMs: plan.deadlineMs, metaState});
-  }
-
-  function end(status) {
-    if (ownsTrack()) {
-      cache.lastRun = {id: token, status};
-      if (!saveTrack()) status = "storage unavailable";
-      clearStoreKey(ownerKey);
-    }
-    deliver(status);
-  }
-
-  function dispatch(chunk, repair, recovered) {
-    const id = String(chunk[0].index);
-    const flight = {indices: chunk.map(cue => cue.index), repair, recovered, at: Date.now()};
-    const previousFlight = cache.flights[id];
-    const repairBaseline = repair && repairBaseMs(chunk.length);
-    cache.flights[id] = flight;
-    if (repair) for (const cue of chunk) cache.cueRetries[cue.index] = 2;
-    // Save before sending. An interrupted callback cannot erase the list of unknown results.
-    const reserved = saveTrack();
-    if (!reserved || Date.now() >= stopAt) {
-      failure = reserved ? "translate timeout" : "storage unavailable";
-      if (previousFlight) cache.flights[id] = previousFlight;
-      else delete cache.flights[id];
-      if (repair && !previousFlight) for (const cue of chunk) cache.cueRetries[cue.index] = 1;
-      if (reserved) end(failure);
-      return;
-    }
-    const dispatchGeneration = generation;
-    active++;
-    if (repair) activeRepairs++;
-    function received(values, reason) {
-      if (finished || dispatchGeneration !== generation || !ownsTrack()) return;
-      if (Date.now() >= stopAt) { deadline(); return; }
-      active--;
-      if (!repair && Array.isArray(values)) {
-        batchMs = 0.7 * batchMs + 0.3 * Math.max(100, Date.now() - flight.at);
-        cache.batchMs = batchMs;
-      }
-      if (repair) {
-        activeRepairs--;
-        if (Array.isArray(values)) {
-          const ratio = Math.max(0.4, Math.min(6, (Date.now() - flight.at) / repairBaseline));
-          cache.repairScale = cache.repairScale ? 0.5 * (cache.repairScale + ratio) : ratio;
-        }
-      }
-      unconfirmedBatches++;
-      delete cache.flights[id];
-      if (!Array.isArray(values)) {
-        failure = reason || serviceFailure || "empty response";
-        // With a network timeout the provider may already have processed this request.
-        if (failure === "network / timeout") cache.flights[id] = flight;
-        else if (repair) for (const cue of chunk) cache.cueRetries[cue.index] = 1;
-        failed++;
-      } else {
-        const missing = [];
-        chunk.forEach((cue, pos) => {
-          const value = values[pos];
-          const text = typeof value === "string" && cleanSpeakerMarkers(value.trim());
-          if (text) {
-            cache.items[cue.index] = text;
-            delete cache.cueRetries[cue.index];
-            unconfirmedCues.push(cue.index);
-          } else {
-            missing.push(cue);
-          }
-        });
-        if (missing.length) {
-          if (options.provider === "google") translateStats.markerMiss++;
-          if (repair) {
-            failed++;
-            cache.missingReason = reason || missingReason;
-          } else {
-            for (const cue of missing) cache.cueRetries[cue.index] = 1;
-            repairs.push(missing);
-          }
-        }
-      }
-      schedule();
-    }
-    if (options.provider === "google") {
-      translateText(makeMarkedText(chunk), meta.sourceLang || "auto", meta.targetLang, (text, reason) => {
-        received(text ? googleTranslations(text, chunk) : null, reason);
-      });
-    } else translateServiceChunk(chunk, meta.sourceLang || "auto", meta.targetLang, received);
-  }
-
-  function schedule() {
-    if (finished || !ownsTrack()) return;
-    if (Date.now() >= stopAt) { deadline(); return; }
-    // If a result write fails, only retry the local write. Keep its paid response
-    // in memory and collect other callbacks without submitting any more work.
-    if (!flushResults()) return;
-    while (!finished && !failure && ownsTrack()) {
-      const runningFresh = active - activeRepairs;
-      const remainingMs = stopAt - Date.now();
-      if (remainingMs <= 0) { deadline(); return; }
-      const waves = Math.floor(remainingMs / batchMs);
-      const freshBatches = chunks.length + runningFresh + orphaned.filter(batch => !batch.repair).length;
-      // Once another wave is unlikely to finish in time, avoid a last-minute burst.
-      const freshLimit = waves > 0 ? Math.min(maxFresh, Math.max(4, Math.ceil(freshBatches / waves))) : 4;
-      const canStart = remainingMs >= Math.min(batchMs, 3000) * 0.8;
-      const freshSlot = canStart && runningFresh < freshLimit;
-      const repairFits = count => activeRepairs === 0 && remainingMs >= repairBudgetMs(count);
-      const repairIndex = repairs.findIndex(batch => repairFits(batch.length));
-      if (repairIndex >= 0) {
-        dispatch(repairs.splice(repairIndex, 1)[0], true, false);
+    while ((match = pRegex.exec(body)) !== null) {
+      if (useAsrLayout && isSpacerParagraph(match[1], match[2])) {
+        paragraphIndex += 1;
         continue;
       }
-      const due = orphaned.findIndex(batch => Date.now() >= batch.at + 4000 &&
-        (batch.repair ? repairFits(batch.indices.length) : freshSlot));
-      if (due >= 0) {
-        const entry = orphaned.splice(due, 1)[0];
-        const missing = entry.indices.filter(i => !cache.items[i]).map(i => ({index: i, text: items[i].text}));
-        if (missing.length) dispatch(missing, entry.repair, true);
-      } else if (freshSlot && chunks.length) dispatch(chunks.shift(), false, false);
-      else break;
-    }
-    if (!finished && !active && (failure || (!chunks.length && !repairs.length && !orphaned.length))) {
-      end(failure || (countUntranslatedItems(items) ? cache.missingReason || missingReason : ""));
-    }
-  }
 
-  function begin() {
-    generation++;
-    unconfirmedCues.length = 0;
-    unconfirmedBatches = 0;
-    cache = getTranslationCache(key);
-    if (!cache.flights) {
-      // URL-only legacy ASR caches may contain translations of concatenated neighbours.
-      if (useAsrLayout && !(isAiTranslation && video)) cache.flights = {};
-      else importPrevious();
-    }
-    batchMs = cache.batchMs || 3000;
-    syncItems();
-    // Only the current owner mutates the cache. Other player requests follow its progress.
-    // An abandoned batch can be recovered once. While it cools down, process other missing cues.
-    orphaned = [];
-    const reserved = new Set();
-    for (const [id, entry] of Object.entries(cache.flights)) {
-      if (entry.recovered) {
-        for (const i of entry.indices) if (!cache.items[i]) cache.cueRetries[i] = 2;
-        cache.missingReason = "interrupted twice";
-        delete cache.flights[id];
-      } else {
-        entry.indices.forEach(i => reserved.add(i));
-        orphaned.push(entry);
+      const splitItems = splitContent(match[1], match[2], paragraphIndex, useAsrLayout);
+      paragraphIndex += 1;
+
+      for (let splitIndex = 0; splitIndex < splitItems.length; splitIndex += 1) {
+        items.push(splitItems[splitIndex]);
       }
     }
-    orphaned.sort((a,b) => a.at - b.at);
-    chunks = buildChunks(items, plan.maxTranslateBodyLength, i => !reserved.has(i) && !cache.cueRetries[i]);
-    repairs = buildChunks(items, plan.maxTranslateBodyLength, i => !reserved.has(i) && cache.cueRetries[i] === 1);
-    if (!saveTrack()) { end("storage unavailable"); return; }
-    schedule();
-  }
 
-  function tick() {
-    if (finished) return;
-    if (Date.now() >= stopAt) { deadline(); return; }
-    const current = owner();
-    if (current && current.id === token) {
-      renew();
+    if (useAsrLayout) {
+      clampOverlappingDurations(items);
+    }
+
+    // Signed playback URLs change on retry. Reuse a paid result only for identical
+    // cue text in the same order, video, language pair, endpoint and model.
+    const video = new URL($request.url).searchParams.get("v");
+    const identity = video ? [video, meta.sourceLang, options.provider, options.aiEndpoint,
+      options.aiModel, items.map(item => item.text)] : [stateUrl, items.map(item => item.text)];
+    const key = "yt_tt_resume_" + sha256(JSON.stringify([identity, meta.targetLang]));
+    const ownerKey = key + "_owner";
+    const startedAt = Date.now();
+    const token = startedAt + "-" + Math.random().toString(36).slice(2);
+    const plan = makePlan(items, body);
+    const missingReason = isAiTranslation ? "AI missing cues" : (options.provider === "google" ? "Google missing cues" : "missing cues");
+    let cache, chunks, repairs, orphaned;
+    let generation = 0;
+    const maxFresh = 16;
+    let batchMs = 3000;
+    let unconfirmedBatches = 0;
+    const unconfirmedCues = [];
+    let active = 0, activeRepairs = 0, completed = 0, translated = 0, failed = 0;
+    let finished = false, failure = "", watching = "";
+
+    function syncItems() {
+      items.forEach((item, i) => { item.translated = item.text && cache.items[i] || ""; });
+    }
+
+    function importPrevious() {
+      let previousKey = cacheKey(stateUrl, meta.targetLang);
+      if (isAiTranslation && video) {
+        const previousIdentity = JSON.stringify([video, meta.sourceLang, options.aiEndpoint,
+          options.aiModel, sha256(JSON.stringify(items.map(item => item.text)))]);
+        previousKey = cacheKey(previousIdentity, meta.targetLang);
+      }
+      const old = getTranslationCache(previousKey);
+      Object.assign(cache.items, old.items);
+      cache.cueRetries = Object.assign({}, old.cueRetries);
+      // In the older script an interrupted repair was marked exhausted before its callback.
+      if (Number($persistentStore.read(previousKey + "_pending")) > 0) {
+        for (const i of Object.keys(cache.cueRetries)) if (cache.cueRetries[i] === 2 && !cache.items[i]) cache.cueRetries[i] = 1;
+      }
+      cache.flights = {};
+    }
+
+    function owner() { return readJson(ownerKey); }
+    function ownsTrack() { const current = owner(); return current && current.id === token; }
+    function renew() { writeJson(ownerKey, {id: token, until: Date.now() + 2400}); }
+
+    // Verify the snapshot while the batch reservation and its results change together.
+    function saveTrack() {
+      const snapshot = JSON.stringify(cache);
+      try {
+        return $persistentStore.write(snapshot, key) !== false && $persistentStore.read(key) === snapshot;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function flushResults() {
+      if (!unconfirmedBatches) return true;
+      if (!saveTrack()) return false;
+      for (const i of unconfirmedCues) items[i].translated = cache.items[i];
+      translated += unconfirmedCues.length;
+      completed += unconfirmedBatches;
+      unconfirmedCues.length = 0;
+      unconfirmedBatches = 0;
+      return true;
+    }
+
+    // Use fresh-batch latency until repair measurements for this track are available.
+    function repairBaseMs(count) {
+      return 300 + (Math.max(600, batchMs) - 300) * count / 32;
+    }
+
+    function repairBudgetMs(count) {
+      const estimate = repairBaseMs(count) * (cache.repairScale || 1);
+      // Include jitter and leave a very slow estimate a chance at the start of a new window.
+      return Math.min(WORK_BUDGET_MS - 500, Math.ceil(estimate * 1.15 + 100));
+    }
+
+    function deliver(status) {
+      if (finished) return;
+      finished = true;
+      if (status) notifyApiResult(false, status);
+      finish(items, translated, options, useAsrLayout, status,
+        {requested: completed, failed, longTrack: plan.longTrack, deadlineMs: plan.deadlineMs, metaState});
+    }
+
+    function end(status) {
+      if (ownsTrack()) {
+        cache.lastRun = {id: token, status};
+        if (!saveTrack()) status = "storage unavailable";
+        clearStoreKey(ownerKey);
+      }
+      deliver(status);
+    }
+
+    function dispatch(chunk, repair, recovered) {
+      const id = String(chunk[0].index);
+      const flight = {indices: chunk.map(cue => cue.index), repair, recovered, at: Date.now()};
+      const previousFlight = cache.flights[id];
+      const repairBaseline = repair && repairBaseMs(chunk.length);
+      cache.flights[id] = flight;
+      if (repair) for (const cue of chunk) cache.cueRetries[cue.index] = 2;
+      // Save before sending. An interrupted callback cannot erase the list of unknown results.
+      const reserved = saveTrack();
+      if (!reserved || Date.now() >= stopAt) {
+        failure = reserved ? "translate timeout" : "storage unavailable";
+        if (previousFlight) cache.flights[id] = previousFlight;
+        else delete cache.flights[id];
+        if (repair && !previousFlight) for (const cue of chunk) cache.cueRetries[cue.index] = 1;
+        if (reserved) end(failure);
+        return;
+      }
+      const dispatchGeneration = generation;
+      active++;
+      if (repair) activeRepairs++;
+      const received = guarded(function (values, reason) {
+        if (finished || dispatchGeneration !== generation || !ownsTrack()) return;
+        if (Date.now() >= stopAt) { deadline(); return; }
+        active--;
+        if (!repair && Array.isArray(values)) {
+          batchMs = 0.7 * batchMs + 0.3 * Math.max(100, Date.now() - flight.at);
+          cache.batchMs = batchMs;
+        }
+        if (repair) {
+          activeRepairs--;
+          if (Array.isArray(values)) {
+            const ratio = Math.max(0.4, Math.min(6, (Date.now() - flight.at) / repairBaseline));
+            cache.repairScale = cache.repairScale ? 0.5 * (cache.repairScale + ratio) : ratio;
+          }
+        }
+        unconfirmedBatches++;
+        delete cache.flights[id];
+        if (!Array.isArray(values)) {
+          failure = reason || serviceFailure || "empty response";
+          notifyApiResult(false, failure);
+          // With a network timeout the provider may already have processed this request.
+          if (failure === "network / timeout") cache.flights[id] = flight;
+          else if (repair) for (const cue of chunk) cache.cueRetries[cue.index] = 1;
+          failed++;
+        } else {
+          const missing = [];
+          chunk.forEach((cue, pos) => {
+            const value = values[pos];
+            const text = typeof value === "string" && cleanSpeakerMarkers(value.trim());
+            if (text) {
+              cache.items[cue.index] = text;
+              delete cache.cueRetries[cue.index];
+              unconfirmedCues.push(cue.index);
+            } else {
+              missing.push(cue);
+            }
+          });
+          if (missing.length) {
+            if (options.provider === "google") translateStats.markerMiss++;
+            if (repair) {
+              failed++;
+              cache.missingReason = reason || missingReason;
+              notifyApiResult(false, cache.missingReason);
+            } else {
+              for (const cue of missing) cache.cueRetries[cue.index] = 1;
+              repairs.push(missing);
+            }
+          }
+        }
+        schedule();
+      });
+      if (options.provider === "google") {
+        translateText(makeMarkedText(chunk), meta.sourceLang || "auto", meta.targetLang, (text, reason) => {
+          received(text ? googleTranslations(text, chunk) : null, reason);
+        });
+      } else translateServiceChunk(chunk, meta.sourceLang || "auto", meta.targetLang, received);
+    }
+
+    function schedule() {
+      if (finished || !ownsTrack()) return;
+      if (Date.now() >= stopAt) { deadline(); return; }
+      // If a result write fails, only retry the local write. Keep its paid response
+      // in memory and collect other callbacks without submitting any more work.
+      if (!flushResults()) return;
+      while (!responseClosed && !finished && !failure && ownsTrack()) {
+        const runningFresh = active - activeRepairs;
+        const remainingMs = stopAt - Date.now();
+        if (remainingMs <= 0) { deadline(); return; }
+        const waves = Math.floor(remainingMs / batchMs);
+        const freshBatches = chunks.length + runningFresh + orphaned.filter(batch => !batch.repair).length;
+        // Once another wave is unlikely to finish in time, avoid a last-minute burst.
+        const freshLimit = waves > 0 ? Math.min(maxFresh, Math.max(4, Math.ceil(freshBatches / waves))) : 4;
+        const canStart = remainingMs >= Math.min(batchMs, 3000) * 0.8;
+        const freshSlot = canStart && runningFresh < freshLimit;
+        const repairFits = count => activeRepairs === 0 && remainingMs >= repairBudgetMs(count);
+        const repairIndex = repairs.findIndex(batch => repairFits(batch.length));
+        if (repairIndex >= 0) {
+          dispatch(repairs.splice(repairIndex, 1)[0], true, false);
+          continue;
+        }
+        const due = orphaned.findIndex(batch => Date.now() >= batch.at + 4000 &&
+          (batch.repair ? repairFits(batch.indices.length) : freshSlot));
+        if (due >= 0) {
+          const entry = orphaned.splice(due, 1)[0];
+          const missing = entry.indices.filter(i => !cache.items[i]).map(i => ({index: i, text: items[i].text}));
+          if (missing.length) dispatch(missing, entry.repair, true);
+        } else if (freshSlot && chunks.length) dispatch(chunks.shift(), false, false);
+        else break;
+      }
+      if (!responseClosed && !finished && !active && (failure || (!chunks.length && !repairs.length && !orphaned.length))) {
+        end(failure || (countUntranslatedItems(items) ? cache.missingReason || missingReason : ""));
+      }
+    }
+
+    function begin() {
+      generation++;
+      unconfirmedCues.length = 0;
+      unconfirmedBatches = 0;
+      cache = getTranslationCache(key);
+      if (!cache.flights) {
+        // URL-only legacy ASR caches may contain translations of concatenated neighbours.
+        if (useAsrLayout && !(isAiTranslation && video)) cache.flights = {};
+        else importPrevious();
+      }
+      batchMs = cache.batchMs || 3000;
+      syncItems();
+      // Only the current owner mutates the cache. Other player requests follow its progress.
+      // An abandoned batch can be recovered once. While it cools down, process other missing cues.
+      orphaned = [];
+      const reserved = new Set();
+      for (const [id, entry] of Object.entries(cache.flights)) {
+        if (entry.recovered) {
+          for (const i of entry.indices) if (!cache.items[i]) cache.cueRetries[i] = 2;
+          cache.missingReason = "interrupted twice";
+          delete cache.flights[id];
+        } else {
+          entry.indices.forEach(i => reserved.add(i));
+          orphaned.push(entry);
+        }
+      }
+      orphaned.sort((a,b) => a.at - b.at);
+      chunks = buildChunks(items, plan.maxTranslateBodyLength, i => !reserved.has(i) && !cache.cueRetries[i]);
+      repairs = buildChunks(items, plan.maxTranslateBodyLength, i => !reserved.has(i) && cache.cueRetries[i] === 1);
+      if (!saveTrack()) { end("storage unavailable"); return; }
       schedule();
-    } else if (!current || current.until <= Date.now()) {
+    }
+
+    function tick() {
+      if (finished) return;
+      if (Date.now() >= stopAt) { deadline(); return; }
+      const current = owner();
+      if (current && current.id === token) {
+        renew();
+        schedule();
+      } else if (!current || current.until <= Date.now()) {
+        cache = getTranslationCache(key);
+        syncItems();
+        if (!countUntranslatedItems(items) || (watching && cache.lastRun && cache.lastRun.id === watching && cache.lastRun.status && cache.lastRun.status !== "translate timeout")) {
+          deliver(countUntranslatedItems(items) ? cache.lastRun.status : "");
+          return;
+        }
+        renew();
+        if (ownsTrack()) {
+          active = 0;
+          activeRepairs = 0;
+          failure = "";
+          begin();
+        } else if (!owner()) {
+          deliver("storage unavailable");
+          return;
+        }
+      } else {
+        watching = current.id;
+      }
+      if (!finished && !responseClosed) setTimeout(guarded(tick), 600);
+    }
+
+    function deadline() {
+      if (finished) return;
       cache = getTranslationCache(key);
       syncItems();
-      if (!countUntranslatedItems(items) || (watching && cache.lastRun && cache.lastRun.id === watching && cache.lastRun.status && cache.lastRun.status !== "translate timeout")) {
-        deliver(countUntranslatedItems(items) ? cache.lastRun.status : "");
-        return;
-      }
-      renew();
-      if (ownsTrack()) {
-        active = 0;
-        activeRepairs = 0;
-        failure = "";
-        begin();
-      } else if (!owner()) {
-        deliver("storage unavailable");
-        return;
-      }
-    } else {
-      watching = current.id;
+      const status = unconfirmedBatches ? "storage unavailable" : (countUntranslatedItems(items) ? "translate timeout" : "");
+      if (status) notifyApiResult(false, status);
+      end(status);
     }
-    if (!finished) setTimeout(tick, 600);
+    setTimeout(guarded(deadline), Math.max(0, stopAt - Date.now()));
+    if (options.notify) setTimeout(guarded(() => { if (!finished && !failure && !errorNotified) notifyTranslating(key); }), 500);
+    tick();
   }
-
-  function deadline() {
-    if (finished) return;
-    cache = getTranslationCache(key);
-    syncItems();
-    end(unconfirmedBatches ? "storage unavailable" : (countUntranslatedItems(items) ? "translate timeout" : ""));
-  }
-  setTimeout(deadline, Math.max(0, stopAt - Date.now()));
-  if (options.notify) setTimeout(() => { if (!finished) notifyTranslating(key); }, 500);
-  tick();
-}
+})();
