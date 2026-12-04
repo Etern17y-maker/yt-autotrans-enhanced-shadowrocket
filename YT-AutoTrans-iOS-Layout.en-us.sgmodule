@@ -1,4 +1,4 @@
-#!name=YT AutoTrans Enhanced for Shadowrocket (English)
+#!name=[en-us] YT AutoTrans Enhanced for Shadowrocket (English)
 #!desc=YouTube captions for iOS. In bilingual mode, the translation appears above the original. Each has its own size and line length.
 #!arguments=Bilingual captions:false,Translation size:100,Original text size:100,Translation characters per line:0,Original characters per line:0,Translation loading notification:true
 #!arguments-desc=Caption size ranges from 75 to 200 percent (default 100). Use 0 characters per line to wrap to the screen, or 1 to 200 to set a limit including spaces and punctuation. Turn off bilingual captions to show only the translation. Loading notifications are on by default and appear when translation is still pending after 0.5 seconds.

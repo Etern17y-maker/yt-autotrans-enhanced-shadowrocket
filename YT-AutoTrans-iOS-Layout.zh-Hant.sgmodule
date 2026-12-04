@@ -1,4 +1,4 @@
-#!name=YT AutoTrans Enhanced for Shadowrocket (繁體中文)
+#!name=[zh-Hant] YT AutoTrans Enhanced for Shadowrocket (繁體中文)
 #!desc=適用於 iOS 版 YouTube。雙語字幕的上方是譯文，下方是原文，可分別調整字級與每行字數。
 #!arguments=雙語字幕:false,譯文字級:100,原文字級:100,譯文每行字數:0,原文每行字數:0,翻譯中系統通知:true
 #!arguments-desc=字級可填 75～200，100 為預設大小。每行字數填 0 會依螢幕寬度自動換行，填 1～200 可限制每行字數，含空格與標點。關閉雙語字幕時只顯示譯文。系統通知預設開啟，翻譯等候達 0.5 秒時提醒。
