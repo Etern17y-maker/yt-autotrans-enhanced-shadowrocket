@@ -869,7 +869,7 @@ function makePlan(items, input) {
   if (options.deepSeekFlash) {
     // The iOS player can close a caption request after roughly seven seconds.
     return { longTrack, deadlineMs: 5500, maxChunks: MAX_CHUNKS_PER_RESPONSE,
-      maxParallelRequests: 2, maxTranslateBodyLength: 3200, allowSelfReload: false };
+      maxParallelRequests: 4, maxTranslateBodyLength: 6500, allowSelfReload: false };
   }
 
   if (options.provider === "ai") {
@@ -1452,7 +1452,7 @@ function buildChunks(items, maxChunks, maxTranslateBodyLength, eligible) {
   let currentText = "";
   const limit = maxChunks || MAX_CHUNKS_PER_RESPONSE;
   const textLimit = options.provider === "youdao" ? 5000 : maxTranslateBodyLength || MAX_TRANSLATE_BODY_LENGTH;
-  const entryLimit = options.deepSeekFlash ? 8 : options.provider === "ai" ? 32 : options.provider === "deepl" ? 50 : options.provider === "microsoft" ? 1000 : Infinity;
+  const entryLimit = options.deepSeekFlash ? 24 : options.provider === "ai" ? 32 : options.provider === "deepl" ? 50 : options.provider === "microsoft" ? 1000 : Infinity;
 
   for (let index = 0; index < items.length; index += 1) {
     if (!items[index].text || items[index].translated || (eligible && !eligible(index))) {
