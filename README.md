@@ -29,11 +29,15 @@
 
 前往 **配置 → 模块 → 点击模块名称 → 编辑参数**，修改并保存后，重新打开视频并再次选择字幕语言即可生效。
 
+三个开关全关时使用 Google。使用其他服务时只开一家；同时开启多家时，字幕会提示你重新选择。 从旧版更新后，如原来使用微软、DeepL 或有道，请打开对应开关。
+
 仅填写所选服务商的凭据。保存在自己设备上，分享配置前清除密钥。字幕文本发送至所选服务，按该账户的额度计费。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| 翻译服务 | google | 选择 google（默认）、microsoft、deepl 或 youdao。 |
+| 启用微软翻译 | 关 | 填写微软密钥，按资源类型填写区域。 |
+| 启用 DeepL | 关 | 填写 DeepL API 密钥。 |
+| 启用有道翻译 | 关 | 填写有道应用 ID 和应用密钥。 |
 | 微软密钥 | `-` | 微软翻译资源的密钥；区域资源需同时填写区域（如 eastasia）。 |
 | 微软区域 | `-` | 使用全局单服务资源时保留 -。 |
 | DeepL密钥 | `-` | DeepL API 密钥。以 :fx 结尾自动使用 Free 端点，其他密钥使用 Pro 端点。 |
@@ -92,11 +96,15 @@
 
 前往 **設定檔 → 模組 → 點選模組名稱 → 編輯參數**，儲存變更後重新開啟影片，並再次選擇字幕語言即可套用。
 
+三個開關全關時使用 Google。使用其他服務時只開一家；同時開啟多家時，字幕會提示你重新選擇。 從舊版更新後，如原本使用微軟、DeepL 或有道，請打開對應開關。
+
 只填寫所選服務的憑證。請保存在自己的裝置上，分享設定前清除金鑰。字幕文字會傳送至所選服務，按該帳戶的額度計費。
 
 | 參數 | 預設值 | 說明 |
 | --- | --- | --- |
-| 翻譯服務 | google | 選擇 google（預設）、microsoft、deepl 或 youdao。 |
+| 啟用微軟翻譯 | 關 | 填寫微軟金鑰，並依資源類型填寫區域。 |
+| 啟用 DeepL | 關 | 填寫 DeepL API 金鑰。 |
+| 啟用有道翻譯 | 關 | 填寫有道應用 ID 和應用密鑰。 |
 | 微軟金鑰 | `-` | 微軟翻譯資源的金鑰；區域資源也需填寫區域（如 eastasia）。 |
 | 微軟區域 | `-` | 使用全域單一服務資源時保留 -。 |
 | DeepL金鑰 | `-` | DeepL API 金鑰。以 :fx 結尾時使用 Free 端點，其餘使用 Pro 端點。 |
@@ -155,11 +163,15 @@
 
 Go to **Config → Modules**, tap the module name, and select **Edit Parameters**. After saving your changes, reopen the video and reselect the caption language for the new settings to take effect.
 
+Leave all three switches off for Google. To use another provider, enable just one. If several are on, the player displays a message asking you to select one. After updating from an older edition, turn on the switch for Microsoft, DeepL or Youdao if you previously used it.
+
 Fill in credentials for your selected provider only. Keep them on your device and remove them before sharing a configuration. Caption text goes to that provider and uses your account quota.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| Translation provider | google | Enter google (default), microsoft, deepl or youdao. |
+| Enable Microsoft Translator | Off | Enter the Microsoft key and the region if required. |
+| Enable DeepL | Off | Enter your DeepL API key. |
+| Enable Youdao | Off | Enter your Youdao application ID and secret. |
 | Microsoft key | `-` | Key for your Microsoft Translator resource. Regional resources also require the region (e.g. eastasia). |
 | Microsoft region | `-` | Leave as - for a global single-service resource. |
 | DeepL key | `-` | DeepL API key. Keys ending in :fx use the Free endpoint; other keys use the Pro endpoint. |
