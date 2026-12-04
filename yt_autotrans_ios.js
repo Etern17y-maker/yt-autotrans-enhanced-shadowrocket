@@ -805,6 +805,9 @@ function notifyApiResult(ok, reason) {
         "HTTP 429": words("请检查限流和额度", "請檢查流量限制與額度", "Check rate limits and quota"),
         "network / timeout": words("网络中断或请求超时", "網路中斷或請求逾時", "Network error or request timeout"),
         "translate timeout": words("播放器等待时间内未收齐译文", "播放器等待時間內未收齊譯文", "Translations did not finish before the player deadline"),
+        "Google redirect": words("翻译请求被重定向", "翻譯請求被重新導向", "The translation request was redirected"),
+        "Google verification": words("翻译请求被转到 Google 验证页", "翻譯請求被轉到 Google 驗證頁", "Google redirected the translation request to a verification page"),
+        "Google missing cues": words("部分字幕缺少可用译文或编号", "部分字幕缺少可用譯文或編號", "Some captions were missing a translation or a matching ID"),
         "AI response shape": words("回复缺少字幕列表", "回覆缺少字幕清單", "No caption list in the reply"),
         "AI cue IDs": words("字幕编号重复或无法对应原句", "字幕編號重複或無法對應原句", "Duplicate or unrecognized caption IDs"),
         "AI missing cues": words("本批缺少部分字幕或译文为空", "此批缺少部分字幕或譯文為空", "Some captions were missing or empty"),
@@ -815,8 +818,12 @@ function notifyApiResult(ok, reason) {
         "missing-credentials": words("请填写服务商凭据", "請填入服務商憑證", "Enter the provider credentials"),
         "empty response": words("服务商未返回译文", "服務商未傳回譯文", "The service returned no translation")
       };
-      message = reasons[reason] || reason;
-      if (/^HTTP /.test(reason) && reasons[reason]) message = reason + " · " + message;
+      if (options.provider === "google" && /^HTTP /.test(reason)) {
+        message = reason === "HTTP 429" ? reason + " · " + words("请求过于频繁", "請求過於頻繁", "Too many requests") : reason;
+      } else {
+        message = reasons[reason] || reason;
+        if (/^HTTP /.test(reason) && reasons[reason]) message = reason + " · " + message;
+      }
       const track = new URL($request.url).searchParams.get("v") || $request.url;
       const token = hashString(JSON.stringify([config, track, reason]));
       const recent = readJson("yt_tt_error_notices") || {};
@@ -980,7 +987,7 @@ function translateFailureText(status) {
 function handleTranslateResponse(method, error, response, data, callback) {
   if (error || !response) {
     addTranslateStat(method, "error");
-    callback("");
+    callback("", "network / timeout");
     return;
   }
 
@@ -992,25 +999,25 @@ function handleTranslateResponse(method, error, response, data, callback) {
     /google\.com\/sorry/i.test(String(location || data || ""))
   ) {
     addTranslateStat(method, "sorry");
-    callback("");
+    callback("", "Google verification");
     return;
   }
 
   if (response.status >= 300 && response.status < 400) {
     addTranslateStat(method, "redirect");
-    callback("");
+    callback("", "Google redirect");
     return;
   }
 
   if (response.status >= 400) {
     addTranslateStat(method, "http");
-    callback("");
+    callback("", "HTTP " + response.status);
     return;
   }
 
   if (!data) {
     addTranslateStat(method, "empty");
-    callback("");
+    callback("", "empty response");
     return;
   }
 
@@ -1021,10 +1028,10 @@ function handleTranslateResponse(method, error, response, data, callback) {
       addTranslateStat(method, "empty");
     }
 
-    callback(translated);
+    callback(translated, translated ? "" : "empty response");
   } catch (e) {
     addTranslateStat(method, "parse");
-    callback("");
+    callback("", "invalid response");
   }
 }
 
@@ -1083,7 +1090,7 @@ function translateMarkedTextByGetFallback(text, sourceLang, targetLang, callback
   let nextIndex = 0;
   let activeCount = 0;
   let completedCount = 0;
-  let successCount = 0;
+  let failure = "";
   let finished = false;
 
   function completeIfDone() {
@@ -1092,7 +1099,7 @@ function translateMarkedTextByGetFallback(text, sourceLang, targetLang, callback
     }
 
     finished = true;
-    callback(successCount > 0 ? results.filter(Boolean).join("\n") : "");
+    callback(results.filter(Boolean).join("\n"), failure);
   }
 
   function startNext() {
@@ -1107,15 +1114,14 @@ function translateMarkedTextByGetFallback(text, sourceLang, targetLang, callback
       activeCount += 1;
       translateStats.getParts += 1;
 
-      translateTextByGet(part, sourceLang, targetLang, function (translatedText) {
+      translateTextByGet(part, sourceLang, targetLang, function (translatedText, reason) {
         activeCount -= 1;
         completedCount += 1;
 
         if (translatedText) {
           results[partIndex] = translatedText;
-          successCount += 1;
-        } else {
-          results[partIndex] = "";
+        } else if (!failure) {
+          failure = reason || "empty response";
         }
 
         if (completedCount >= parts.length) {
@@ -1419,7 +1425,8 @@ function makeMarkedText(chunk) {
   }).join("\n");
 }
 
-function applyMarkedTranslations(translatedText, items, cache) {
+function applyMarkedTranslations(translatedText, chunk, items, cache) {
+  const pending = new Set(chunk.map(item => item.index));
   let match;
   let count = 0;
 
@@ -1429,7 +1436,7 @@ function applyMarkedTranslations(translatedText, items, cache) {
     const index = Number(match[1]);
     const text = cleanSpeakerMarkers(String(match[2] || "").trim());
 
-    if (items[index] && text) {
+    if (text && pending.delete(index)) {
       items[index].translated = text;
       cache.items[String(index)] = text;
       count += 1;
@@ -1811,6 +1818,7 @@ if (!meta) {
     let completedCount = 0;
     let translatedCount = 0;
     let failedCount = 0;
+    let googleFailure = "";
     const startedAt = Date.now();
     let nextChunkIndex = 0;
     let activeCount = 0;
@@ -1825,14 +1833,18 @@ if (!meta) {
 
       finished = true;
       if (options.provider !== "google" && translatedCount > 0 && !failedCount && !serviceFailure && (!status || status === "partial")) notifyApiResult(true);
-      if (status === "translate timeout" && !serviceFailure) notifyApiResult(false, status);
-      else if (options.provider === "google" && status && !translatedCount) notifyApiResult(false, translateFailureText(status));
+      if (options.provider === "google") {
+        const reason = googleFailure || (status === "translate timeout" ? status : "");
+        if (reason && !shouldSelfReload(items, translatedCount, reloadStateKey, plan.allowSelfReload)) notifyApiResult(false, reason);
+      } else if (status === "translate timeout" && !serviceFailure) {
+        notifyApiResult(false, status);
+      }
       if (options.deepSeekFlash) {
         console.log("[YT AutoTrans AI] return ready=" + countCachedItems(items) + "/" + items.length +
           " pending=" + activeCount + " ms=" + (Date.now() - startedAt));
         if (activeCount === 0 && pendingUntil <= startedAt) clearStoreKey(pendingKey);
       }
-      if (translatedCount === 0 && status && !(options.deepSeekFlash && countCachedItems(items))) {
+      if (translatedCount === 0 && status && !((options.deepSeekFlash || options.provider === "google") && countCachedItems(items))) {
         if (options.debugTranslateFailure) {
           markDiagnosticTrack(items, translateFailureText(status));
           status = status + ";diagnostic=all-cues";
@@ -1851,7 +1863,7 @@ if (!meta) {
       });
     }
 
-    function completeOne(translatedText, chunk) {
+    function completeOne(translatedText, chunk, reason) {
       if (finished) {
         return;
       }
@@ -1868,12 +1880,13 @@ if (!meta) {
           if (translatedText.filter(Boolean).length < chunk.length) failedCount++;
           writeJson(key, cache);
         }
-      } else if (translatedText) {
-        const appliedCount = applyMarkedTranslations(translatedText, items, cache);
-        translatedCount += appliedCount;
-
-        if (appliedCount === 0) {
-          translateStats.markerMiss += 1;
+      } else if (options.provider === "google") {
+        const applied = applyMarkedTranslations(translatedText || "", chunk, items, cache);
+        translatedCount += applied;
+        if (applied < chunk.length) {
+          failedCount++;
+          if (translatedText) translateStats.markerMiss++;
+          if (!googleFailure) googleFailure = reason || (translatedText ? "Google missing cues" : "empty response");
         }
       } else {
         failedCount += 1;
@@ -1910,9 +1923,9 @@ if (!meta) {
         nextChunkIndex += 1;
         activeCount += 1;
 
-        function received(result) {
+        function received(result, reason) {
           activeCount -= 1;
-          completeOne(result, chunk);
+          completeOne(result, chunk, reason);
         }
         if (options.provider === "google") {
           translateText(makeMarkedText(chunk), meta.sourceLang || "auto", meta.targetLang, received);
