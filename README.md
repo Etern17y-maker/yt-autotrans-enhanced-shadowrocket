@@ -21,7 +21,7 @@
 2. 打开 **Shadowrocket → 配置 → 模块 → ＋**，粘贴地址并下载，确认勾选启用该模块。若已安装旧版或其他语言版本，请仅启用其中一个。请求脚本与响应脚本会自动下载。
 3. 返回「配置 → 本地文件」，点击**蓝色勾右侧的 ⓘ**，在「本地映射」下方进入「HTTPS 解密」。开启最上方的「HTTPS 解密」开关（HTTP/2 开关保持关闭即可），确认「域名」列表中包含 `www.youtube.com`（如缺少请点击绿色「＋」添加）。确认证书已显示「系统已信任」后，点击右上角 **✓** 保存。[首次安装证书图解](./docs/ios-setup.md#certificate-trust)
 
-   > **证书风险提示**：请仅信任自己在本设备上生成的 CA 证书。开启 HTTPS 解密后，Shadowrocket 可解密匹配域名的流量，待翻译的字幕文本将发送至 Google 翻译服务。
+   > **证书风险提示**：请仅信任自己在本设备上生成的 CA 证书。开启 HTTPS 解密后，Shadowrocket 可解密匹配域名的流量，待翻译的字幕文本将发送至你选择的翻译服务（默认 Google）。
 
 4. 开启 Shadowrocket 连接，在 YouTube 中播放一段带有原始字幕的视频，点击 **⚙ → 字幕 → 自动翻译**，选择目标语言（例如「中文（简体）」）。视频需具备可用的原始字幕轨。
 
@@ -29,8 +29,16 @@
 
 前往 **配置 → 模块 → 点击模块名称 → 编辑参数**，修改并保存后，重新打开视频并再次选择字幕语言即可生效。
 
+仅填写所选服务商的凭据。保存在自己设备上，分享配置前清除密钥。字幕文本发送至所选服务，按该账户的额度计费。
+
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
+| 翻译服务 | google | 选择 google（默认）、microsoft、deepl 或 youdao。 |
+| 微软密钥 | `-` | 微软翻译资源的密钥；区域资源需同时填写区域（如 eastasia）。 |
+| 微软区域 | `-` | 使用全局单服务资源时保留 -。 |
+| DeepL密钥 | `-` | DeepL API 密钥。以 :fx 结尾自动使用 Free 端点，其他密钥使用 Pro 端点。 |
+| 有道应用ID | `-` | 有道智云批量翻译应用 ID。 |
+| 有道应用密钥 | `-` | 上述有道应用对应的密钥。 |
 | 双语字幕 | 关 | 开启后同时显示双语（上行译文、下行原文）。 |
 | 译文字号 | 100 | 可填 75～200，100 为默认大小。 |
 | 原文字号 | 100 | 范围同上，仅在双语模式下生效。 |
@@ -76,7 +84,7 @@
 2. 開啟 **Shadowrocket → 設定檔（Config）→ 模組 → ＋**，貼上網址下載並啟用該模組。若已安裝舊版或其他語言版本，請僅啟用其中一個。請求與回應腳本會自動下載。
 3. 回到「設定檔 → 本機檔案」，點擊**藍色勾號右側的 ⓘ**，在「本機對應」下方進入「HTTPS 解密」。開啟最上方的「HTTPS 解密」開關（HTTP/2 選項維持關閉即可），確認網域清單包含 `www.youtube.com`（若缺少請點擊綠色「＋」新增）。確認憑證已受系統信任後，點擊右上角 **✓** 儲存。[HTTPS 解密設定圖解](./docs/ios-setup.md#zh-hant-https-decryption)
 
-   > **憑證風險提醒**：請僅信任自己在本裝置上產生的 CA 憑證。開啟 HTTPS 解密後，Shadowrocket 可解密符合網域設定的流量，待翻譯的字幕文字會傳送至 Google 翻譯服務。
+   > **憑證風險提醒**：請僅信任自己在本裝置上產生的 CA 憑證。開啟 HTTPS 解密後，Shadowrocket 可解密符合網域設定的流量，待翻譯的字幕文字會傳送至你選擇的翻譯服務（預設 Google）。
 
 4. 連上 Shadowrocket，在 YouTube 播放含有原始字幕的影片，點擊 **⚙ → 字幕 → 自動翻譯**，選擇目標語言（例如「中文（繁體）」）。影片須具備可用的原始字幕軌。
 
@@ -84,8 +92,16 @@
 
 前往 **設定檔 → 模組 → 點選模組名稱 → 編輯參數**，儲存變更後重新開啟影片，並再次選擇字幕語言即可套用。
 
+只填寫所選服務的憑證。請保存在自己的裝置上，分享設定前清除金鑰。字幕文字會傳送至所選服務，按該帳戶的額度計費。
+
 | 參數 | 預設值 | 說明 |
 | --- | --- | --- |
+| 翻譯服務 | google | 選擇 google（預設）、microsoft、deepl 或 youdao。 |
+| 微軟金鑰 | `-` | 微軟翻譯資源的金鑰；區域資源也需填寫區域（如 eastasia）。 |
+| 微軟區域 | `-` | 使用全域單一服務資源時保留 -。 |
+| DeepL金鑰 | `-` | DeepL API 金鑰。以 :fx 結尾時使用 Free 端點，其餘使用 Pro 端點。 |
+| 有道應用ID | `-` | 有道智雲批次翻譯的應用 ID。 |
+| 有道應用密鑰 | `-` | 上述有道應用對應的密鑰。 |
 | 雙語字幕 | 關 | 開啟後同時顯示雙語（上行譯文、下行原文）。 |
 | 譯文字級 | 100 | 可輸入 75～200，100 為預設大小。 |
 | 原文字級 | 100 | 範圍相同，僅在雙語模式下生效。 |
@@ -131,7 +147,7 @@
 2. Open **Shadowrocket → Config → Modules → ＋**, paste the URL, download the module, and enable it. If you have an older version or another language edition installed, keep only one enabled. Shadowrocket downloads the request and response scripts automatically.
 3. Under **Config → Local Files**, tap **ⓘ** next to the active profile (marked with a blue checkmark), then open **HTTPS Decryption** and enable the top switch (the separate HTTP/2 switch can remain off). Verify that `www.youtube.com` appears in the hostname list—if not, tap the green **＋** to add it. Once the certificate shows as trusted by iOS, tap **✓** in the upper right to save. [HTTPS decryption setup with screenshots](./docs/ios-setup.md#en-us-https-decryption)
 
-   > **Certificate risk**: Trust only a CA certificate you generated yourself on this device. When HTTPS decryption is enabled, Shadowrocket can decrypt traffic for matching hosts, and caption text is sent to Google Translate.
+   > **Certificate risk**: Trust only a CA certificate you generated yourself on this device. When HTTPS decryption is enabled, Shadowrocket can decrypt traffic for matching hosts, and caption text is sent to your selected provider (Google by default).
 
 4. Connect Shadowrocket and play a video with captions in YouTube. Tap **⚙ → Captions → Auto-translate** and choose your target language. The video must have an available source caption track.
 
@@ -139,8 +155,16 @@
 
 Go to **Config → Modules**, tap the module name, and select **Edit Parameters**. After saving your changes, reopen the video and reselect the caption language for the new settings to take effect.
 
+Fill in credentials for your selected provider only. Keep them on your device and remove them before sharing a configuration. Caption text goes to that provider and uses your account quota.
+
 | Parameter | Default | Description |
 | --- | --- | --- |
+| Translation provider | google | Enter google (default), microsoft, deepl or youdao. |
+| Microsoft key | `-` | Key for your Microsoft Translator resource. Regional resources also require the region (e.g. eastasia). |
+| Microsoft region | `-` | Leave as - for a global single-service resource. |
+| DeepL key | `-` | DeepL API key. Keys ending in :fx use the Free endpoint; other keys use the Pro endpoint. |
+| Youdao app ID | `-` | Application ID for Youdao batch translation. |
+| Youdao app secret | `-` | Secret for the same Youdao application. |
 | Bilingual captions | Off | Displays the translation on top and the original text below. |
 | Translation size | 100 | Accepts 75–200 (100 is the default size). |
 | Original text size | 100 | Uses the same 75–200 range; applies in bilingual mode only. |

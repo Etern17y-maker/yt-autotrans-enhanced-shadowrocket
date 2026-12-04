@@ -1,9 +1,9 @@
 #!name=[zh-Hant] YT AutoTrans Enhanced for Shadowrocket (繁體中文)
 #!desc=適用於 iOS 版 YouTube。雙語字幕的上方是譯文，下方是原文，可分別調整字級與每行字數。
-#!arguments=雙語字幕:false,譯文字級:100,原文字級:100,譯文每行字數:0,原文每行字數:0,翻譯中系統通知:true
-#!arguments-desc=字級可填 75～200，100 為預設大小。每行字數填 0 會依螢幕寬度自動換行，填 1～200 可限制每行字數，含空格與標點。關閉雙語字幕時只顯示譯文。系統通知預設開啟，翻譯等候達 0.5 秒時提醒。
+#!arguments=雙語字幕:false,譯文字級:100,原文字級:100,譯文每行字數:0,原文每行字數:0,翻譯中系統通知:true,翻譯服務:google,微軟金鑰:-,微軟區域:-,DeepL金鑰:-,有道應用ID:-,有道應用密鑰:-
+#!arguments-desc=字級可填 75～200，100 為預設大小。每行字數填 0 會依螢幕寬度自動換行，填 1～200 可限制每行字數，含空格與標點。關閉雙語字幕時只顯示譯文。系統通知預設開啟，翻譯等候達 0.5 秒時提醒。 選擇 google（預設）、microsoft、deepl 或 youdao。 只填寫所選服務的憑證。請保存在自己的裝置上，分享設定前清除金鑰。字幕文字會傳送至所選服務，按該帳戶的額度計費。
 [Script]
 youtube-timedtext-request = type=http-request,engine=webview,pattern=^https:\/\/www\.youtube\.com\/api\/timedtext\?.*tlang=,timeout=5,script-path=https://raw.githubusercontent.com/CyberDoctor2023/yt-autotrans/main/yt_autotrans_request.js?v=2026.05.02.3
-youtube-timedtext-response = type=http-response,engine=webview,pattern=^https:\/\/www\.youtube\.com\/api\/timedtext,requires-body=true,max-size=10485760,timeout=60,argument=mode=reverse&bilingual={{{雙語字幕}}}&targetSize={{{譯文字級}}}&sourceSize={{{原文字級}}}&targetLimit={{{譯文每行字數}}}&sourceLimit={{{原文每行字數}}}&notify={{{翻譯中系統通知}}}&provider=google&debug=translate,script-path=https://raw.githubusercontent.com/Etern17y1337/yt-autotrans-enhanced-shadowrocket/2784d67cb58b12b60c8265451317bb73ac793e83/yt_autotrans_ios.js
+youtube-timedtext-response = type=http-response,engine=webview,pattern=^https:\/\/www\.youtube\.com\/api\/timedtext,requires-body=true,max-size=10485760,timeout=60,argument=mode=reverse&bilingual={{{雙語字幕}}}&targetSize={{{譯文字級}}}&sourceSize={{{原文字級}}}&targetLimit={{{譯文每行字數}}}&sourceLimit={{{原文每行字數}}}&notify={{{翻譯中系統通知}}}&provider={{{翻譯服務}}}&azureKey={{{微軟金鑰}}}&azureRegion={{{微軟區域}}}&deeplKey={{{DeepL金鑰}}}&youdaoId={{{有道應用ID}}}&youdaoSecret={{{有道應用密鑰}}}&debug=translate,script-path=https://raw.githubusercontent.com/Etern17y1337/yt-autotrans-enhanced-shadowrocket/555c721d42707d1a404fc2a65ea658588812a468/yt_autotrans_ios.js
 [MITM]
 hostname = %APPEND% www.youtube.com
