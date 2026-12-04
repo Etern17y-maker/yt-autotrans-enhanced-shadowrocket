@@ -76,9 +76,15 @@
 
 ## 5. 调整双语、字号、换行和通知
 
-打开「配置 → 模块」，点 YT AutoTrans Enhanced **模块名称**，在弹出菜单的最下方点「编辑参数」。如果顶端显示「停用模块」，说明当前已经启用。保存参数后重新打开视频，再选一次字幕语言。
+点底栏「配置」→「模块」，在页面下方的模块列表里点 **YT AutoTrans Enhanced 的名称**（第一张图的红框）。
 
-<img src="images/06-options.jpg" width="320" alt="模块菜单中带齿轮的编辑参数按钮，位于最下方">
+<a href="images/06-module-name.jpg"><img src="images/06-module-name.jpg" width="450" alt="模块列表和底部导航，红框标出要点的模块名称"></a>
+
+菜单会从刚点的模块上方弹出。点最下方带齿轮的 **「编辑参数」**（第二张图的红框）。菜单顶部显示「停用模块」说明它已经启用。
+
+<a href="images/06-options-menu.jpg"><img src="images/06-options-menu.jpg" width="450" alt="所选模块上方弹出完整菜单，红框标出最下方的编辑参数"></a>
+
+修改下表中的选项并保存后，重新打开视频，再选一次字幕语言。
 
 | 参数 | 默认 | 效果 |
 | --- | --- | --- |
