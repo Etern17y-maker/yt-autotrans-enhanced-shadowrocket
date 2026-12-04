@@ -134,7 +134,7 @@
 
 允许 iOS 显示 Shadowrocket 通知。使用新配置实际翻译字幕后，首次成功会收到结果通知。可在「编辑参数」关闭「翻译错误通知」。
 
-DeepSeek Flash 每批最多翻译 24 条字幕，最多 4 批同时进行。快进后能否看到译文，取决于跳转到的那句是否已翻好。较慢或较长的视频可能暂时保留部分原文；同一视频再次选择字幕时会复用已缓存的译文。
+所有自定义 AI 每批最多翻译 24 条字幕。最多同时运行 2 个新字幕请求和 1 个补译请求。只有未匹配或缺译的字幕才进入补译，每条在缓存有效期内最多补译一次。快进后能否看到译文，取决于跳转到的那句是否已翻好。较慢或较长的视频可能暂时保留部分原文；同一视频再次选择字幕时会复用已缓存的译文。
 
 例如，已保存微软和 DeepL 的密钥时，把编号从 `1` 改为 `2`，保存后重新打开视频，再选择字幕语言，即可改用 DeepL。关闭总开关即可恢复 Google。模块每次只调用选中的服务，额度和费用按该账户的套餐计算。分享配置或参数截图前，请移除密钥。
 
@@ -286,7 +286,7 @@ DeepSeek Flash 每批最多翻译 24 条字幕，最多 4 批同时进行。快�
 
 請允許 iOS 顯示 Shadowrocket 通知。使用新設定實際翻譯字幕後，首次成功會收到結果通知。可在「編輯參數」關閉「翻譯錯誤通知」。
 
-DeepSeek Flash 每批最多翻譯 24 條字幕，最多 4 批同時進行。快轉後能否看到譯文，取決於跳轉到的那句是否已翻好。較慢或較長的影片可能暫時保留部分原文；在同一影片重新選取字幕時會沿用已快取的譯文。
+所有自訂 AI 每批最多翻譯 24 條字幕。同時最多執行 2 個新字幕請求和 1 個補譯請求。只有未配對或缺少譯文的字幕才會補譯，每條在快取有效期間最多補譯一次。快轉後能否看到譯文，取決於跳轉到的那句是否已翻好。較慢或較長的影片可能暫時保留部分原文；在同一影片重新選取字幕時會沿用已快取的譯文。
 
 例如，已儲存微軟與 DeepL 的金鑰時，將編號從 `1` 改為 `2`，儲存後重新開啟影片，再選一次字幕語言，即可改用 DeepL。關閉總開關即可恢復 Google。模組每次只呼叫選定的服務，用量及費用依該帳戶的方案計算。分享設定檔或參數截圖前，請移除金鑰。
 
@@ -438,7 +438,7 @@ For option `4`, use a chat model with an OpenAI-compatible Chat Completions endp
 
 Allow Shadowrocket notifications in iOS Settings. The first successful caption translation with a new provider configuration triggers a result notification. To mute failures, turn off **Translation error notifications** in **Edit Parameters**.
 
-DeepSeek Flash translates up to 24 cues per batch, with up to four batches running at once. When you seek, a cue displays its translation if it was ready when the track was returned. Slow or long tracks may retain some original captions. Selecting the track again reuses translations already cached for the same video.
+All custom AI models translate up to 24 cues per batch. Up to two requests translate new cues while one additional request can retry missing or unmatched cues. Each such cue is retried at most once while its cache is valid. When you seek, a cue displays its translation if it was ready when the track was returned. Slow or long tracks may retain some original captions. Selecting the track again reuses translations already cached for the same video.
 
 For example, if you have saved both Microsoft and DeepL keys, change `1` to `2`, save, reopen the video, and select the caption language again to use DeepL. Turn the switch off to return to Google. Only the selected provider receives translation requests. Its account quotas and pricing apply. Remove credentials before sharing a configuration or a screenshot of these fields.
 
