@@ -32,15 +32,16 @@ function providerReply(provider, rows, translate) {
   }
 }
 
-function play(count, provider, { drop, stall, store = new Map(), bilingual = false, batchDelay = 1400 } = {}) {
-  const calls = [], notices = [], timers = [], seen = new Set();
+function play(count, provider, { drop, stall, store = new Map(), bilingual = false, batchDelay = 1400, repairDelay = 1200,
+  alterRows, writeCache } = {}) {
+  const calls = [], notices = [], logs = [], timers = [], seen = new Set();
   const active = { fresh: 0, repair: 0 }, peak = { fresh: 0, repair: 0, total: 0 };
   let now = 1000000, output, doneCount = 0;
   class Clock extends Date { static now() { return now; } }
   function schedule(fn, ms) { timers.push({ at: now + ms, fn }); }
   const cues = Array.from({length: count}, (_, i) => '<p t="' + i * 1000 + '" d="900">Cue ' + i + '</p>');
   script.runInNewContext({
-    URL, Intl, Date: Clock, console: { log() {} }, setTimeout: schedule,
+    URL, Intl, Date: Clock, console: { log: line => logs.push(line) }, setTimeout: schedule,
     $request: { url: "https://www.youtube.com/api/timedtext?v=fixture&lang=en" },
     $response: { headers: {}, body: "<timedtext><body>" + cues.join("") + "</body></timedtext>" },
     $argument: { thirdPartyAPI: String(provider !== "0"), serviceNumber: provider,
@@ -48,7 +49,8 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
       aiBaseUrl: "https://mock.invalid", bilingual: String(bilingual), notify: "false", notifyErrors: "true" },
     $persistentStore: {
       read: key => key.startsWith("yt_tt_meta_") ? JSON.stringify({sourceLang: "en", targetLang: "zh-Hans", expiresAt: now + 120000}) : store.get(key),
-      write: (value, key) => store.set(key, value)
+      write: (value, key) => writeCache && key.startsWith("yt_tt_resume_") && !key.endsWith("_owner")
+        ? writeCache(store, value, key) : store.set(key, value)
     },
     $notification: { post: (...args) => notices.push(args) },
     $done: value => { doneCount++; output = value; },
@@ -63,6 +65,11 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
       assert(rows.length <= 32 && rows.length > 0);
       assert(rows.every(row => seen.has(row.text) === repair));
       rows.forEach(row => seen.add(row.text));
+      if (provider === "4") {
+        const prompt = JSON.parse(req.body).messages[0].content;
+        assert(prompt.includes("Return exactly " + rows.length + " translations."));
+        assert(prompt.includes("Output each input ID exactly once."));
+      }
       calls.push({repair, rows});
       active[slot]++;
       peak[slot] = Math.max(peak[slot], active[slot]);
@@ -71,8 +78,12 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
       schedule(() => {
         active[slot]--;
         const reply = providerReply(provider, rows, row => drop && drop(row.text, repair) ? "" : "译" + row.text.slice(4));
+        if (alterRows && provider === "4" && !repair) {
+          const message = reply.choices[0].message;
+          message.content = JSON.stringify({translations: alterRows(JSON.parse(message.content).translations.reverse())});
+        }
         cb(null, {status: 200}, JSON.stringify(reply));
-      }, repair ? 1200 : batchDelay);
+      }, repair ? repairDelay : typeof batchDelay === "function" ? batchDelay(rows) : batchDelay);
     }}
   });
   while (!output && timers.length) {
@@ -83,7 +94,7 @@ function play(count, provider, { drop, stall, store = new Map(), bilingual = fal
   }
   assert.equal(doneCount, 1);
   assert(now - 1000000 <= 6500);
-  return {output, calls, peak, notices, store, elapsed: now - 1000000};
+  return {output, calls, peak, notices, logs, store, elapsed: now - 1000000};
 }
 
 // More than 24 fresh batches, including one cue that requires repair.
@@ -222,3 +233,65 @@ for (const provider of ["0","1","2","3","4"]) {
   interruptedPlayback(provider, false, false, true);
 }
 console.log("PASS: all providers resume cancelled requests, reuse cached cues, scale fresh slots toward 7.5s and reserve one repair slot, and bound uncertain resubmissions");
+
+function dropFirst(n) {
+  return (text, repair) => !repair && Number(text.slice(4)) < n;
+}
+for (const provider of ["0","1","2","3","4"]) {
+  const small = play(32, provider, {batchDelay: 5700, repairDelay: 436, drop: dropFirst(2)});
+  assert.equal(small.calls.length, 2);
+  assert.equal(small.elapsed, 6136);
+  assert(small.output.body.includes("译0"));
+  const large = play(32, provider, {batchDelay: 5700, repairDelay: 1256, drop: dropFirst(9)});
+  assert.equal(large.calls.length, 1, "defer nine missing cues rather than spend on a late repair");
+  assert.equal(large.output.status, 503);
+  const resumed = play(32, provider, {store: large.store});
+  assert.equal(resumed.calls.length, 1);
+  assert.equal(resumed.calls[0].rows.length, 9);
+  assert(resumed.output.body.includes("译31"));
+
+  const learned = play(64, provider, {batchDelay: rows => rows[0].text === "Cue 0" ? 1000 : 5700,
+    repairDelay: 1300, drop: (text, repair) => !repair && (text === "Cue 0" || text === "Cue 32")});
+  assert.equal(learned.calls.filter(c => c.repair).length, 1, "allow for measured slow one-cue repairs");
+  assert.equal(learned.output.status, 503);
+}
+
+const issues = play(7, "4", {alterRows: rows => [
+  {...rows[0],id:rows[0].id.slice(1)}, {...rows[1],text:" "},
+  rows[3], {...rows[3],text:"conflicting sensitive text"}, rows[4], rows[4],
+  {...rows[5],id:"invalid"}, rows[6]
+]});
+const counted = issues.logs.find(s => s.includes(" counts="));
+assert.deepEqual(JSON.parse(counted.split(" counts=")[1]), {
+  absentIds:2, emptyIds:1, unknownRows:1, conflictIds:1, duplicateRows:2, correctedIds:1
+});
+assert(!issues.logs.some(s => s.includes("conflicting sensitive text") || s.includes("Cue 0")));
+assert.deepEqual(issues.calls[1].rows.map(row => row.text), ["Cue 1","Cue 2","Cue 3","Cue 5"]);
+assert(issues.output.body.includes("译6"));
+
+function cacheFault(mode, persistent) {
+  let failures = 0;
+  return (store, value, key) => {
+    if (Object.keys(JSON.parse(value).items).length && (persistent || failures === 0)) {
+      failures++;
+      if (mode === "exception") throw Error("storage write failed");
+      return mode === "silent"; // false explicitly fails, true simulates a lost write.
+    }
+    store.set(key, value);
+    return true;
+  };
+}
+for (const mode of ["false", "silent", "exception"]) {
+  const transient = play(32, "4", {writeCache: cacheFault(mode, false)});
+  assert.equal(transient.calls.length, 1);
+  assert(transient.output.body.includes("译31"));
+  assert.equal(play(32, "4", {store: transient.store}).calls.length, 0);
+  const broken = play(32, "4", {writeCache: cacheFault(mode, true)});
+  assert.equal(broken.calls.length, 1);
+  assert(!broken.output.body.includes("<p"));
+  assert.match(broken.output.headers["X-YT-AutoTrans"], /cached=0;requested=0;ok=0/);
+  assert.match(broken.output.headers["X-YT-AutoTrans"], /status=storage unavailable/);
+  const snapshot = [...broken.store].find(([k]) => k.startsWith("yt_tt_resume_") && !k.endsWith("_owner"))[1];
+  assert.equal(Object.keys(JSON.parse(snapshot).flights).length, 1);
+}
+console.log("PASS: repair cost by size and latency, deferred repair on retry, AI counts and prompt, verified cache writes and storage faults");

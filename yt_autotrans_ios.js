@@ -182,26 +182,23 @@ function parseArguments() {
 }
 
 function readJson(key) {
-  const raw = $persistentStore.read(key);
-
-  if (!raw) {
-    return null;
-  }
-
   try {
-    return JSON.parse(raw);
+    const raw = $persistentStore.read(key);
+    return raw ? JSON.parse(raw) : null;
   } catch (e) {
     return null;
   }
 }
 
 function writeJson(key, value) {
-  $persistentStore.write(JSON.stringify(value), key);
+  try { return $persistentStore.write(JSON.stringify(value), key) !== false; }
+  catch (error) { return false; }
 }
 
 function clearStoreKey(key) {
   if (key) {
-    $persistentStore.write("", key);
+    try { $persistentStore.write("", key); }
+    catch (error) { /* An unreleased lock expires automatically. */ }
   }
 }
 
@@ -1114,24 +1111,31 @@ function readAiBatch(result, texts) {
 
   const translations = new Array(texts.length);
   const conflicts = new Set();
-  let ambiguous = false;
+  const seen = new Set(), corrected = new Set();
+  let unknownRows = 0, duplicateRows = 0;
   for (const row of rows) {
     const index = resolveAiCue(row && row.id, texts.length);
-    if (index === -1) { ambiguous = true; continue; }
+    if (index === -1) { unknownRows++; continue; }
+    if (seen.has(index)) duplicateRows++;
+    seen.add(index);
     const text = typeof row.text === "string" ? cleanSpeakerMarkers(row.text.trim()) : "";
     if (!text || conflicts.has(index)) continue;
     if (translations[index] && translations[index] !== text) {
       delete translations[index];
       conflicts.add(index);
-      ambiguous = true;
     } else {
       translations[index] = text;
+      if (String(row.id).trim() !== AI_CUE_IDS[index]) corrected.add(index);
     }
   }
   const valid = translations.filter(Boolean).length;
-  if (valid === texts.length) return { translations };
-  const issue = ambiguous ? "AI cue IDs" : "AI missing cues";
-  return { translations, issue };
+  // absentIds, emptyIds and conflictIds partition the unresolved expected cues.
+  // unknownRows and duplicateRows describe received rows and can overlap those causes.
+  const stats = {absentIds: texts.length - seen.size, emptyIds: seen.size - valid - conflicts.size,
+    unknownRows, conflictIds: conflicts.size, duplicateRows,
+    correctedIds: Array.from(corrected).filter(i => translations[i]).length};
+  const issue = valid === texts.length ? "" : (unknownRows || conflicts.size ? "AI cue IDs" : "AI missing cues");
+  return { translations, issue, stats };
 }
 
 function serviceRequest(texts, sourceLang, targetLang, config) {
@@ -1144,7 +1148,7 @@ function serviceRequest(texts, sourceLang, targetLang, config) {
     request.url = config.aiEndpoint;
     request.timeout = 25;
     headers.Authorization = "Bearer " + config.apiKey;
-    const format = 'Return one JSON object in this format: {"translations":[{"id":"<unchanged input id>","text":"<translation>"}]}. Copy each ID exactly.';
+    const format = 'Return one JSON object in this format: {"translations":[{"id":"<unchanged input id>","text":"<translation>"}]}. Copy each ID exactly. The input contains ' + texts.length + ' entries. Return exactly ' + texts.length + ' translations. Output each input ID exactly once.';
     const payload = {
       model: config.aiModel,
       stream: false,
@@ -1231,8 +1235,11 @@ function translateServiceChunk(chunk, source, target, callback) {
         const batch = readAiBatch(result, texts);
         translations = batch.translations;
         if (!translations) return fail(batch.issue);
+        if (batch.issue || Object.values(batch.stats).some(Boolean)) {
+          console.log(label + " accepted=" + translations.filter(Boolean).length + "/" + texts.length +
+            (batch.issue ? " reason=" + batch.issue : "") + " counts=" + JSON.stringify(batch.stats));
+        }
         if (batch.issue) {
-          console.log(label + " accepted=" + translations.filter(Boolean).length + "/" + texts.length + " reason=" + batch.issue);
           callback(translations, batch.issue);
           return;
         }
@@ -1388,7 +1395,7 @@ function renderTrack(body, items, options, useAsrLayout) {
 
 function finish(items, translatedCount, options, useAsrLayout, status, stats) {
   const missing = countUntranslatedItems(items);
-  const withholdTrack = missing > 0 || items.length === 0;
+  const withholdTrack = missing > 0 || items.length === 0 || status === "storage unavailable";
   body = withholdTrack ? '<timedtext format="3"><body></body></timedtext>'
     : renderTrack(body, items, options, useAsrLayout);
 
@@ -1569,6 +1576,8 @@ if (!meta) {
   let generation = 0;
   const maxFresh = 16;
   let batchMs = 3000;
+  let unconfirmedBatches = 0;
+  const unconfirmedCues = [];
   let active = 0, activeRepairs = 0, completed = 0, translated = 0, failed = 0;
   let finished = false, failure = "", watching = "";
 
@@ -1597,6 +1606,38 @@ if (!meta) {
   function ownsTrack() { const current = owner(); return current && current.id === token; }
   function renew() { writeJson(ownerKey, {id: token, until: Date.now() + 2400}); }
 
+  // Verify the snapshot while the batch reservation and its results change together.
+  function saveTrack() {
+    const snapshot = JSON.stringify(cache);
+    try {
+      return $persistentStore.write(snapshot, key) !== false && $persistentStore.read(key) === snapshot;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function flushResults() {
+    if (!unconfirmedBatches) return true;
+    if (!saveTrack()) return false;
+    for (const i of unconfirmedCues) items[i].translated = cache.items[i];
+    translated += unconfirmedCues.length;
+    completed += unconfirmedBatches;
+    unconfirmedCues.length = 0;
+    unconfirmedBatches = 0;
+    return true;
+  }
+
+  // Use fresh-batch latency until repair measurements for this track are available.
+  function repairBaseMs(count) {
+    return 300 + (Math.max(600, batchMs) - 300) * count / 32;
+  }
+
+  function repairBudgetMs(count) {
+    const estimate = repairBaseMs(count) * (cache.repairScale || 1);
+    // Include jitter and leave a very slow estimate a chance at the start of a new window.
+    return Math.min(WORK_BUDGET_MS - 500, Math.ceil(estimate * 1.15 + 100));
+  }
+
   function deliver(status) {
     if (finished) return;
     finished = true;
@@ -1609,7 +1650,7 @@ if (!meta) {
   function end(status) {
     if (ownsTrack()) {
       cache.lastRun = {id: token, status};
-      writeJson(key, cache);
+      if (!saveTrack()) status = "storage unavailable";
       clearStoreKey(ownerKey);
     }
     deliver(status);
@@ -1618,12 +1659,18 @@ if (!meta) {
   function dispatch(chunk, repair, recovered) {
     const id = String(chunk[0].index);
     const flight = {indices: chunk.map(cue => cue.index), repair, recovered, at: Date.now()};
+    const previousFlight = cache.flights[id];
+    const repairBaseline = repair && repairBaseMs(chunk.length);
     cache.flights[id] = flight;
     if (repair) for (const cue of chunk) cache.cueRetries[cue.index] = 2;
     // Save before sending. An interrupted callback cannot erase the list of unknown results.
-    if ($persistentStore.write(JSON.stringify(cache), key) === false) {
-      failure = "storage unavailable";
-      delete cache.flights[id];
+    const reserved = saveTrack();
+    if (!reserved || Date.now() >= stopAt) {
+      failure = reserved ? "translate timeout" : "storage unavailable";
+      if (previousFlight) cache.flights[id] = previousFlight;
+      else delete cache.flights[id];
+      if (repair && !previousFlight) for (const cue of chunk) cache.cueRetries[cue.index] = 1;
+      if (reserved) end(failure);
       return;
     }
     const dispatchGeneration = generation;
@@ -1637,8 +1684,14 @@ if (!meta) {
         batchMs = 0.7 * batchMs + 0.3 * Math.max(100, Date.now() - flight.at);
         cache.batchMs = batchMs;
       }
-      if (repair) activeRepairs--;
-      completed++;
+      if (repair) {
+        activeRepairs--;
+        if (Array.isArray(values)) {
+          const ratio = Math.max(0.4, Math.min(6, (Date.now() - flight.at) / repairBaseline));
+          cache.repairScale = cache.repairScale ? 0.5 * (cache.repairScale + ratio) : ratio;
+        }
+      }
+      unconfirmedBatches++;
       delete cache.flights[id];
       if (!Array.isArray(values)) {
         failure = reason || serviceFailure || "empty response";
@@ -1652,9 +1705,9 @@ if (!meta) {
           const value = values[pos];
           const text = typeof value === "string" && cleanSpeakerMarkers(value.trim());
           if (text) {
-            items[cue.index].translated = cache.items[cue.index] = text;
+            cache.items[cue.index] = text;
             delete cache.cueRetries[cue.index];
-            translated++;
+            unconfirmedCues.push(cue.index);
           } else {
             missing.push(cue);
           }
@@ -1670,7 +1723,6 @@ if (!meta) {
           }
         }
       }
-      writeJson(key, cache);
       schedule();
     }
     if (options.provider === "google") {
@@ -1681,6 +1733,11 @@ if (!meta) {
   }
 
   function schedule() {
+    if (finished || !ownsTrack()) return;
+    if (Date.now() >= stopAt) { deadline(); return; }
+    // If a result write fails, only retry the local write. Keep its paid response
+    // in memory and collect other callbacks without submitting any more work.
+    if (!flushResults()) return;
     while (!finished && !failure && ownsTrack()) {
       const runningFresh = active - activeRepairs;
       const remainingMs = stopAt - Date.now();
@@ -1691,13 +1748,14 @@ if (!meta) {
       const freshLimit = waves > 0 ? Math.min(maxFresh, Math.max(4, Math.ceil(freshBatches / waves))) : 4;
       const canStart = remainingMs >= Math.min(batchMs, 3000) * 0.8;
       const freshSlot = canStart && runningFresh < freshLimit;
-      const repairSlot = remainingMs >= 600 && activeRepairs === 0;
-      if (repairSlot && repairs.length) {
-        dispatch(repairs.shift(), true, false);
+      const repairFits = count => activeRepairs === 0 && remainingMs >= repairBudgetMs(count);
+      const repairIndex = repairs.findIndex(batch => repairFits(batch.length));
+      if (repairIndex >= 0) {
+        dispatch(repairs.splice(repairIndex, 1)[0], true, false);
         continue;
       }
       const due = orphaned.findIndex(batch => Date.now() >= batch.at + 4000 &&
-        (batch.repair ? repairSlot : freshSlot));
+        (batch.repair ? repairFits(batch.indices.length) : freshSlot));
       if (due >= 0) {
         const entry = orphaned.splice(due, 1)[0];
         const missing = entry.indices.filter(i => !cache.items[i]).map(i => ({index: i, text: items[i].text}));
@@ -1712,6 +1770,8 @@ if (!meta) {
 
   function begin() {
     generation++;
+    unconfirmedCues.length = 0;
+    unconfirmedBatches = 0;
     cache = getTranslationCache(key);
     if (!cache.flights) importPrevious();
     batchMs = cache.batchMs || 3000;
@@ -1733,7 +1793,7 @@ if (!meta) {
     orphaned.sort((a,b) => a.at - b.at);
     chunks = buildChunks(items, plan.maxTranslateBodyLength, i => !reserved.has(i) && !cache.cueRetries[i]);
     repairs = buildChunks(items, plan.maxTranslateBodyLength, i => !reserved.has(i) && cache.cueRetries[i] === 1);
-    writeJson(key, cache);
+    if (!saveTrack()) { end("storage unavailable"); return; }
     schedule();
   }
 
@@ -1771,7 +1831,7 @@ if (!meta) {
     if (finished) return;
     cache = getTranslationCache(key);
     syncItems();
-    end(countUntranslatedItems(items) ? "translate timeout" : "");
+    end(unconfirmedBatches ? "storage unavailable" : (countUntranslatedItems(items) ? "translate timeout" : ""));
   }
   setTimeout(deadline, Math.max(0, stopAt - Date.now()));
   if (options.notify) setTimeout(() => { if (!finished) notifyTranslating(key); }, 500);

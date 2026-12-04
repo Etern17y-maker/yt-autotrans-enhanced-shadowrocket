@@ -138,6 +138,8 @@
 
 播放器重试时会复用已缓存的译文。上一轮仍在运行时，两次请求共享进度；若上一轮已中断，会接着处理缺句。对已发出但结果未知的批次，短暂等待后最多自动重发一次。服务商可能已对第一次请求计费。自定义 AI 还能在本机纠正五位字幕编号的一处抄写错误，能唯一匹配的译文会直接保留。
 
+补译会按缺句数和已测耗时估算，时间不足时留到重试。译文写入并读回缓存后才计为完成。AI 批次日志中的 `absentIds`、`emptyIds`、`conflictIds` 分别统计缺失编号、仅有空译文的编号和译文冲突的编号。`unknownRows` 和 `duplicateRows` 统计无法识别编号和重复编号的返回条目。`correctedIds` 统计经本地纠错并采纳的编号。
+
 例如，已保存微软和 DeepL 的密钥时，把编号从 `1` 改为 `2`，保存后重新打开视频，再选择字幕语言，即可改用 DeepL。关闭总开关即可恢复 Google。模块每次只调用选中的服务，额度和费用按该账户的套餐计算。分享配置或参数截图前，请移除密钥。
 
 ### 常见问题与排查
@@ -292,6 +294,8 @@
 
 播放器重試時會沿用已快取的譯文。上一輪仍在執行時，兩次請求共用進度；若上一輪已中斷，則接續處理缺句。對已送出但結果未知的批次，短暫等候後最多自動重送一次。服務商可能已對第一次請求計費。自訂 AI 也能在本機修正五位數字幕編號的一處抄寫錯誤，能唯一對應的譯文會直接保留。
 
+補譯會依缺句數與實測耗時估算，時間不足時留待重試。譯文寫入並讀回快取後才計為完成。AI 批次日誌的 `absentIds`、`emptyIds`、`conflictIds` 分別統計缺少的編號、僅有空譯文的編號及譯文衝突的編號。`unknownRows` 和 `duplicateRows` 統計無法辨識編號與重複編號的回傳項目。`correctedIds` 統計經本機更正並採用的編號。
+
 例如，已儲存微軟與 DeepL 的金鑰時，將編號從 `1` 改為 `2`，儲存後重新開啟影片，再選一次字幕語言，即可改用 DeepL。關閉總開關即可恢復 Google。模組每次只呼叫選定的服務，用量及費用依該帳戶的方案計算。分享設定檔或參數截圖前，請移除金鑰。
 
 ### 常見問題與排解
@@ -445,6 +449,8 @@ Allow Shadowrocket notifications in iOS Settings. The first successful caption t
 All providers translate up to 32 cues per batch. The module uses the remaining batch count and observed response times to choose concurrency. Long tracks can use up to 16 fresh requests plus one repair request. The script allows 6.5 seconds from entry for translations and sets a seven-second module timeout, leaving headroom under the 7.5-second limit. If cues are missing at the deadline, it returns HTTP 503. The player decides whether to retry. The player receives captions only when every cue has a translation.
 
 Player retries reuse cached translations. Overlapping requests share progress. After an interruption, the next request resumes missing cues. A batch sent without a confirmed result can be resubmitted once after a short grace period. The provider may already have billed the original attempt. Custom AI also corrects single edits in five-digit cue IDs locally whenever the match is unique.
+
+Repair timing uses the cue count and observed latency. Repairs that need more time are deferred until a retry. Cues count as complete after the module writes and reads back the cache. In AI batch logs, `absentIds`, `emptyIds` and `conflictIds` count expected IDs with no matching row, only empty translations or conflicting translations, respectively. `unknownRows` and `duplicateRows` count returned rows with unrecognized or repeated IDs. `correctedIds` counts locally corrected IDs with an accepted translation.
 
 For example, if you have saved both Microsoft and DeepL keys, change `1` to `2`, save, reopen the video, and select the caption language again to use DeepL. Turn the switch off to return to Google. Only the selected provider receives translation requests. Its account quotas and pricing apply. Remove credentials before sharing a configuration or a screenshot of these fields.
 
