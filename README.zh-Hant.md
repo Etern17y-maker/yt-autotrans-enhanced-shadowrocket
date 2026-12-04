@@ -1,6 +1,6 @@
 # YT AutoTrans Enhanced for Shadowrocket
 
-[简体中文](./README.md) · **繁體中文** · [English (US)](./README.en-us.md)
+[简体中文](./README.md) · **繁體中文** · [ENGLISH](./README.en-us.md)
 
 在 iPhone 或 iPad 的 YouTube App 播放影片時，透過 Shadowrocket 翻譯現有的字幕軌。預設只顯示你在 YouTube 選擇的譯文，也可以讓上行顯示譯文、下行顯示原文。本模組改編自 CyberDoctor2023 的 Surge 專案 **YT AutoTrans Error**。[上游專案](https://github.com/CyberDoctor2023/yt-autotrans)
 
